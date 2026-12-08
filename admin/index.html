@@ -1037,6 +1037,7 @@ function statusReport(r, emps) {
   var legend = 'P Present · OD On duty (site) · P1/2 Half day · WOP Worked on off day · ' + lcodes.map(function (k) { return k + ' ' + r.leaveCodes[k]; }).join(' · ') +
     ' · A Absent · HD Holiday · WO Weekly off · Yellow In = late · ? = no check-out. Total days = P + OD + HD + WO + WOP + paid leave + half of ½P - Pen. Food ₹' + R.foodAmount + ' per OT day.';
   rows.push([cell(legend, { sz: 9, color: '475569', wrap: true, v: 'top' })]); merges.push('A' + rows.length + ':' + lastCol + rows.length); heights[rows.length - 1] = 30;
+  rows.forEach(function (row) { row.forEach(function (c) { if (c && c.s) { c.s = Object.assign({}, c.s); delete c.s.color; delete c.s.fill; } }); });
   saveXlsx('Monthly register ' + r.month, [{ name: monthName(r.month), rows: rows, merges: merges, heights: heights,
     cols: [22, 7].concat(days.map(function () { return 6; })).concat([5, 5, 5, 5, 5, 5, 5, 8, 8, 6, 7, 7]), freeze: { row: 3, col: 2 }, landscape: true, zoom: 90 }]);
 }

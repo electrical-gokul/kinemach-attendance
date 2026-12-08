@@ -107,7 +107,8 @@ table.g td.tm{font-weight:500;color:#334155}
 table.g td.late,.late{background:#fff59d!important}
 table.g td.miss{color:var(--bad);font-weight:700}
 table.g td.ot{background:#e5e7eb;color:#9a3412;font-weight:700}
-table.g td.pen{cursor:pointer;color:var(--bad)}table.g td.pen:hover{outline:2px solid var(--p)}
+table.g td.pen{cursor:pointer;color:var(--bad)}
+table.g.plain th,table.g.plain td,table.g.plain .nm,table.g.plain .rl{color:#000!important;background:#fff!important}table.g.plain td.ot,table.g.plain td.miss{font-weight:700}table.g.plain tr.blk td{border-top:2px solid #000}.legend.plain b{color:#000!important;background:none!important}table.g.plain a{color:#000}table.g td.pen:hover{outline:2px solid var(--p)}
 sup.lt,b.lt{color:#a16207;font-size:9px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mut);margin-top:10px}
 .legend b{margin-right:3px}
@@ -881,9 +882,9 @@ function drawRegister(r) {
       row('Work', function (d, o) { return plain('cell tm', o.basic !== null ? hm(o.basic) : '', d, o); }) +
       row('OT', function (d, o) { return plain('cell tm' + (o.ot ? ' ot' : ''), o.ot ? hm(o.ot) : '', d, o); });
   }).join('');
-  var legend = '<div class="legend"><span><b class="k-P">P</b>Present</span><span><b class="k-OD">OD</b>On duty (site)</span><span><b class="k-HF">P1/2</b>Half day</span><span><b class="k-HF">WOP</b>Worked on off day</span>' +
+  var legend = '<div class="legend plain"><span><b class="k-P">P</b>Present</span><span><b class="k-OD">OD</b>On duty (site)</span><span><b class="k-HF">P1/2</b>Half day</span><span><b class="k-HF">WOP</b>Worked on off day</span>' +
     lcodes.map(function (k) { return '<span><b class="k-LV">' + esc(k) + '</b>' + esc(r.leaveCodes[k]) + '</span>'; }).join('') +
-    '<span><b class="k-A">A</b>Absent</span><span><b class="k-H">HD</b>Holiday</span><span><b class="k-WO">WO</b>Weekly off</span><span><b class="lt">L</b> / <b class="late" style="padding:0 3px">09:45</b> Late</span>' +
+    '<span><b class="k-A">A</b>Absent</span><span><b class="k-H">HD</b>Holiday</span><span><b class="k-WO">WO</b>Weekly off</span>' +
     '<span>OT = time above ' + R.basicHours + ' h when it is at least ' + R.otMinHours + ' h, otherwise it stays in Work. Click a cell to correct it, click Pen. to enter a penalty.</span></div>';
   $('view').innerHTML = '<div class="bar"><button class="btn ghost" id="rPrev">◀</button><div class="f"><label>Month</label><input type="month" id="rMonth" value="' + r.month + '" max="' + r.today.slice(0, 7) + '"></div><button class="btn ghost" id="rNext"' + (r.month >= r.today.slice(0, 7) ? ' disabled' : '') + '>▶</button>' +
     '<div class="f"><label>Search</label><input id="rQ" placeholder="Name, ID, dept" value="' + esc(UI.q) + '"></div>' +
@@ -891,7 +892,7 @@ function drawRegister(r) {
     '<button class="btn ghost" id="rRules">Rules</button><button class="btn ghost" id="rPrint">Print</button><button class="btn" id="rStatus" title="Status, In, Out, Total and OT rows per employee, with the summary table">Export to Excel</button></div>' +
     (r.slow ? '<div class="note">Loaded one employee at a time because the backend is the older version.</div>' : '') +
     '<h3 style="margin:0 0 10px">' + monthName(r.month) + '</h3>' +
-    '<div class="tw" style="max-height:calc(100vh - 260px)">' + (emps.length ? '<table class="g' + (detail ? ' det' : '') + '"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>' : '<div class="empty">No employees</div>') + '</div>' + legend;
+    '<div class="tw" style="max-height:calc(100vh - 260px)">' + (emps.length ? '<table class="g plain' + (detail ? ' det' : '') + '"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>' : '<div class="empty">No employees</div>') + '</div>' + legend;
   $('rMonth').onchange = function () { if (this.value) { UI.month = this.value; RENDER.register(); } };
   $('rPrev').onclick = function () { UI.month = addMonths(r.month, -1); RENDER.register(); };
   $('rNext').onclick = function () { UI.month = addMonths(r.month, 1); RENDER.register(); };

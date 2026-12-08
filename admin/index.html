@@ -178,6 +178,8 @@ sup.lt,b.lt{color:#a16207;font-size:9px}
 <div id="toast" class="hide"></div>
 <div id="busy" class="hide"></div>
 
+<script src="../config.js"></script>
+<script>window.DEFAULT_BACKEND_URL = window.BACKEND_URL;</script>
 <script>
 'use strict';
 /* ------------------------------------------------------------ basics */
@@ -1378,7 +1380,7 @@ RENDER.settings = function () {
 
 /* ------------------------------------------------------------ start */
 (function init() {
-  S.url = store.get('url'); S.token = store.get('token'); S.company = store.get('company');
+  S.url = store.get('url') || (window.DEFAULT_BACKEND_URL || ''); S.token = store.get('token'); S.company = store.get('company');
   if (S.company) $('lgCompany').textContent = S.company;
   try { S.user = JSON.parse(store.get('user') || 'null'); } catch (e) { S.user = null; }
   if (S.url && S.token && S.user) startApp(); else showLogin();

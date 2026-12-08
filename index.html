@@ -275,9 +275,11 @@ var ICONS = {
   approve: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/>',
   admin: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><path d="M17 4a3.5 3.5 0 010 7M19 14c2 1 3 3 3 6"/>'
 };
+/* Admins and the Director get the Admin tab (the Director has full admin access). */
+function isAdm() { return !!(S.user && (S.user.role === 'admin' || S.user.role === 'director')); }
 function drawNav() {
   var tabs = [['home', 'Home'], ['history', 'History'], ['leave', 'Leave'], ['holidays', 'Holidays']];
-  if (S.user.role === 'admin') tabs.push(['admin', 'Admin']);
+  if (isAdm()) tabs.push(['admin', 'Admin']);
   else if (S.user.canApprove) tabs.push(['approve', 'Approvals']);
   $('nav').innerHTML = tabs.map(function (t) {
     return '<button data-tab="' + t[0] + '"><svg viewBox="0 0 24 24">' + ICONS[t[0]] + '</svg>' + t[1] + '</button>';
@@ -341,8 +343,8 @@ function drawHome() {
   }
   html += '</div>';
 
-  if (S.user.role !== 'admin' && h.approvals) html += '<div class="card row" id="apprCard"><div class="grow"><b>' + h.approvals + ' leave request(s)</b><div class="mut sm">waiting for your decision' + (h.approvalsForMe && h.approvalsForMe < h.approvals ? ' (' + h.approvalsForMe + ' sent to you)' : '') + '</div></div><span class="tag warn">Review</span></div>';
-  if (S.user.role === 'admin' && h.pendingLeaves) html += '<div class="card row" id="pendCard"><div class="grow"><b>' + h.pendingLeaves + ' leave request(s)</b><div class="mut sm">waiting for your approval</div></div><span class="tag warn">Review</span></div>';
+  if (!isAdm() && h.approvals) html += '<div class="card row" id="apprCard"><div class="grow"><b>' + h.approvals + ' leave request(s)</b><div class="mut sm">waiting for your decision' + (h.approvalsForMe && h.approvalsForMe < h.approvals ? ' (' + h.approvalsForMe + ' sent to you)' : '') + '</div></div><span class="tag warn">Review</span></div>';
+  if (isAdm() && h.pendingLeaves) html += '<div class="card row" id="pendCard"><div class="grow"><b>' + h.pendingLeaves + ' leave request(s)</b><div class="mut sm">waiting for your approval</div></div><span class="tag warn">Review</span></div>';
 
   html += '<div class="card"><h3>Leave balance ' + h.date.slice(0, 4) + '</h3>' + balanceHtml(h.balance) + '</div>';
   if (h.nextHolidays.length) {
@@ -636,7 +638,7 @@ function empForm(e) {
   openModal('<h2>' + (isNew ? 'Add employee' : 'Edit employee') + '</h2><div class="card"><label style="margin-top:0">Employee ID</label><input id="eId" maxlength="20" value="' + esc(e.empId) + '"' + (isNew ? '' : ' disabled') + '>' +
     '<label>Name</label><input id="eName" maxlength="80" value="' + esc(e.name) + '"><label>' + (isNew ? 'PIN (4 to 8 digits)' : 'New PIN (leave empty to keep the current one)') + '</label><input id="ePin" inputmode="numeric" maxlength="8">' +
     '<label>Designation</label><input id="eDesig" maxlength="60" value="' + esc(e.designation || '') + '" placeholder="e.g. Service Engineer">' +
-    '<label>Role</label><select id="eRole"><option value="employee">Employee</option><option value="admin"' + (e.role === 'admin' ? ' selected' : '') + '>Admin</option><option value="director"' + (e.role === 'director' ? ' selected' : '') + '>Director (decides any leave)</option></select>' +
+    '<label>Role</label><select id="eRole"><option value="employee">Employee</option><option value="admin"' + (e.role === 'admin' ? ' selected' : '') + '>Admin</option><option value="director"' + (e.role === 'director' ? ' selected' : '') + '>Director (full admin, decides any leave)</option></select>' +
     '<label>Department</label><input id="eDept" maxlength="40" list="eDeptList" value="' + esc(e.dept) + '"><datalist id="eDeptList">' + depts.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist>' +
     '<label class="chk"><input type="checkbox" id="eHod"' + (isHod ? ' checked' : '') + '>HOD of this department (leave requests from the department go to this person)</label>' +
     '<div class="mut sm" id="eHodNote"></div><label>Join date (optional)</label><input type="date" id="eJoin" value="' + esc(e.join) + '">' +

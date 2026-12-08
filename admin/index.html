@@ -523,7 +523,7 @@ $('lgForm').onsubmit = function (ev) {
   S.url = url; S.token = '';
   $('lgBtn').disabled = true;
   api('login', { empId: id, pin: pin }).then(function (d) {
-    if (d.user.role !== 'admin' && !d.user.canApprove) throw new Error('This software is for admins, HODs and the Director only. ' + d.user.name + ' is none of these.');
+    if (d.user.role !== 'admin' && d.user.role !== 'director' && !d.user.canApprove) throw new Error('This software is for admins, HODs and the Director only. ' + d.user.name + ' is none of these.');
     S.token = d.token; S.user = d.user; S.company = d.company;
     store.set('url', url); store.set('token', d.token); store.set('user', JSON.stringify(d.user)); store.set('company', d.company || '');
     $('lgPin').value = '';
@@ -546,7 +546,7 @@ var VIEWS = [
 ];
 /** HODs and the Director (when not admins) only get the leave approvals page. */
 var LIMITED_VIEWS = [['Leave', [['approvals', 'Leave approvals']]]];
-function limited() { return !!(S.user && S.user.role !== 'admin'); }
+function limited() { return !!(S.user && S.user.role !== 'admin' && S.user.role !== 'director'); }
 function views() { return limited() ? LIMITED_VIEWS : VIEWS; }
 function titleOf(v) { var t = ''; views().forEach(function (g) { g[1].forEach(function (x) { if (x[0] === v) t = x[1]; }); }); return t; }
 function drawNav() {
@@ -1376,7 +1376,7 @@ function editEmployee(e) {
     (hasOrg ? '<div><label>Designation</label><input id="eDesig" maxlength="60" value="' + esc(e.designation || '') + '" placeholder="e.g. Service Engineer"></div>' +
       '<div><label>HOD of this department</label><select id="eHod"><option value="N">No</option><option value="Y"' + (isHod ? ' selected' : '') + '>Yes</option></select><div class="mut sm">Leave requests from the department go to the HOD.</div><div class="mut sm" id="eHodNote"></div></div>' : '') +
     '<div><label>Join date (optional)</label><input type="date" id="eJoin" value="' + esc(e.join || '') + '"></div>' +
-    '<div><label>Role</label><select id="eRole"><option value="employee">Employee</option><option value="admin"' + (e.role === 'admin' ? ' selected' : '') + '>Admin</option>' + (hasOrg ? '<option value="director"' + (e.role === 'director' ? ' selected' : '') + '>Director (decides any leave request)</option>' : '') + '</select></div>' +
+    '<div><label>Role</label><select id="eRole"><option value="employee">Employee</option><option value="admin"' + (e.role === 'admin' ? ' selected' : '') + '>Admin</option>' + (hasOrg ? '<option value="director"' + (e.role === 'director' ? ' selected' : '') + '>Director (full admin access, decides any leave request)</option>' : '') + '</select></div>' +
     '<div><label>Status</label><select id="eAct"><option value="Y">Active</option><option value="N"' + (e.active ? '' : ' selected') + '>Inactive (left the company)</option></select></div></div>' +
     '<label>' + (isNew ? 'PIN (4 to 8 digits)' : 'New PIN (leave empty to keep the current PIN)') + '</label><input id="ePin" inputmode="numeric" maxlength="8" autocomplete="off">';
   modal(isNew ? 'Add employee' : 'Edit ' + e.name, html, {

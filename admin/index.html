@@ -133,6 +133,51 @@ sup.lt,b.lt{color:#a16207;font-size:9px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:4px 12px;font-size:12.5px;cursor:pointer;color:var(--mut)}
 .chips button.on{background:var(--p);border-color:var(--p);color:#fff}
+/* Attendance rating cards: plain black and white */
+#printCards{display:none}
+.rc{color:#000;background:#fff;font-size:12px;line-height:1.35}
+.rc-h{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
+.rc-name{font-size:22px;font-weight:700}
+.rc-top{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr 1.6fr;gap:8px}
+.rc-score,.rc-box{border:1px solid #000;border-radius:6px;padding:8px 10px}
+.rc-score{text-align:center;border-width:2px}
+.rc-score b{display:block;font-size:44px;line-height:1}
+.rc-score span,.rc-box span{font-size:10.5px;text-transform:uppercase;letter-spacing:.03em}
+.rc-box b{display:block;font-size:20px}
+.rc h4{margin:12px 0 5px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #000;padding-bottom:2px}
+.rc-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.rc-keys div{border:1px solid #999;border-radius:4px;padding:4px 7px;position:relative;min-height:40px}
+.rc-keys b{font-size:15px}
+.rc-keys small{position:absolute;right:6px;top:5px;font-size:10px;color:#333}
+.rc-keys span{display:block;font-size:10.5px;color:#222}
+table.rc-t{width:100%;border-collapse:collapse;font-size:11.5px}
+table.rc-t th,table.rc-t td{border:1px solid #999;padding:3px 6px;text-align:left}
+table.rc-t th{background:#fff;font-weight:700;border-bottom:1.5px solid #000}
+table.rc-t.c td,table.rc-t.c th{text-align:center}
+table.rc-t.c td:first-child{text-align:left}
+table.rc-t tr.tot td{font-weight:700;border-top:1.5px solid #000}
+.rbar{height:10px;border:1px solid #000;background:#fff}
+.rbar i{display:block;height:100%;background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rc-sc{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rc-sc div div{margin:2px 0}
+.rc-f{margin-top:12px;border-top:1px solid #000;padding-top:6px;font-size:10px}
+.rcard-screen{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:10px}
+@media print{
+  body.printing-cards #app,body.printing-cards #modal,body.printing-cards #login{display:none!important}
+  body.printing-cards #printCards{display:block}
+  body.printing-cards .rc{page-break-after:always;break-after:page}
+  body.printing-cards .rc:last-child{page-break-after:auto;break-after:auto}
+  body.printing-cards .rc{font-size:10.5px}
+  body.printing-cards .rc-name{font-size:19px}
+  body.printing-cards .rc-score b{font-size:36px}
+  body.printing-cards .rc-box b{font-size:17px}
+  body.printing-cards .rc h4{margin:8px 0 4px}
+  body.printing-cards .rc-keys div{min-height:32px;padding:3px 6px}
+  body.printing-cards .rc-keys b{font-size:13px}
+  body.printing-cards table.rc-t{font-size:10.5px}
+  body.printing-cards table.rc-t th,body.printing-cards table.rc-t td{padding:2px 5px}
+  @page{size:A4;margin:10mm}
+}
 @media print{
   aside,.top .btn,.bar,.noprint,#toast{display:none!important}
   #app,.main,#view{display:block;height:auto;overflow:visible}
@@ -474,7 +519,7 @@ $('logout').onclick = signOut;
 var VIEWS = [
   ['Daily', [['today', 'Today / any date'], ['register', 'Monthly register'], ['records', 'Attendance log'], ['biometric', 'Biometric sync']]],
   ['Leave', [['leaves', 'Leave requests'], ['balances', 'Leave balances']]],
-  ['Reports', [['report', 'Monthly report']]],
+  ['Reports', [['report', 'Monthly report'], ['rating', 'Attendance rating']]],
   ['Manage', [['employees', 'Employees'], ['locations', 'Locations'], ['holidays', 'Holidays'], ['leavetypes', 'Leave types'], ['settings', 'Settings']]]
 ];
 function titleOf(v) { var t = ''; VIEWS.forEach(function (g) { g[1].forEach(function (x) { if (x[0] === v) t = x[1]; }); }); return t; }
@@ -548,7 +593,7 @@ function statusTag(s) {
 function mapLink(lat, lng) { return lat && lng ? '<a href="https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng) + '" target="_blank" title="Open in Google Maps">map</a>' : ''; }
 
 var RENDER = {};
-var UI = { date: '', month: '', filter: 'all', q: '', recFrom: '', recTo: '', recEmp: '', leaveQ: '', leaveStatus: '', regTimes: false, empInactive: false, holYear: '' };
+var UI = { rateFrom: '', rateTo: '', rateGroup: '', date: '', month: '', filter: 'all', q: '', recFrom: '', recTo: '', recEmp: '', leaveQ: '', leaveStatus: '', regTimes: false, empInactive: false, holYear: '' };
 
 /* ------------------------------------------------------------ Biometric sync status */
 function agoText(stamp) {
@@ -1379,6 +1424,509 @@ RENDER.settings = function () {
       .catch(function (e) { $('sErr').textContent = e.message; }).then(function () { b.disabled = false; });
   };
 };
+
+/* ------------------------------------------------------------ attendance & punctuality rating (policy KEM-HR-POL-001 v1.2) */
+/*
+ * Scores every employee from the live attendance (the same month data as the Monthly register), following the
+ * Attendance & Punctuality Rating Policy v1.2: Discipline Score (7 parameters, 100 points), Extra-Effort tier
+ * (Route A from OT, off-day work and site days; Route B office score entered by the manager), Overall Rating
+ * = Discipline + effort bonus, capped at 100. Plain black and white on screen, in Excel and on the printed cards.
+ */
+var RATE_PARAMS = [
+  { k: 'abs', name: 'Unauthorised absence', short: 'Attendance (no unauth. absence)', max: 25, full: 0, zero: 3, unit: 'per month', measure: 'Absent days per 26 working days' },
+  { k: 'half', name: 'Half days', short: 'Full days (no half days)', max: 10, full: 0, zero: 2, unit: 'per month', measure: 'Half days per 26 working days' },
+  { k: 'late', name: 'Late arrival', short: 'On-time arrival', max: 25, full: 0.05, zero: 0.5, unit: '%', measure: 'Late arrivals ÷ punched days' },
+  { k: 'vlate', name: 'Very late arrival', short: 'No very late arrival', max: 10, full: 0, zero: 0.15, unit: '%', measure: 'Arrivals after the very-late time ÷ punched days' },
+  { k: 'early', name: 'Early exit', short: 'No early exit', max: 10, full: 0, zero: 0.10, unit: '%', measure: 'Early exits ÷ present days' },
+  { k: 'short', name: 'Full-shift completion', short: 'Full-shift completion', max: 10, full: 0.05, zero: 0.40, unit: '%', measure: 'Full days under the shift hours ÷ full days' },
+  { k: 'miss', name: 'Punch compliance', short: 'Punch compliance', max: 10, full: 0, zero: 0.25, unit: '%', measure: 'Days with a missing punch ÷ present days' }
+];
+var RATE_BANDS = [[85, 'A', 'Excellent', 120], [70, 'B', 'Good', 100], [55, 'C', 'Needs improvement', 75], [40, 'D', 'Poor', 50], [-1, 'E', 'Critical', 0]];
+var RATE_TIERS = [['Gold', 30, 8, 10], ['Silver', 15, 5, 6], ['Bronze', 5, 2, 3]];
+var RATE_CFG_DEFAULT = { veryLate: '10:00', missedInAfter: '14:00', odLate: true, shift: {}, exclude: {}, warn: {} };
+var RATE = { cache: {}, res: null };
+
+function rateCfg() { var c = {}; try { c = JSON.parse(store.get('rateCfg') || '{}'); } catch (e) { c = {}; } return Object.assign({}, RATE_CFG_DEFAULT, c); }
+function saveRateCfg(c) { store.set('rateCfg', JSON.stringify(c)); }
+function routeB() { try { return JSON.parse(store.get('rateB') || '{}'); } catch (e) { return {}; } }
+function bandOf(score) { for (var i = 0; i < RATE_BANDS.length; i++) if (score >= RATE_BANDS[i][0]) return { code: RATE_BANDS[i][1], name: RATE_BANDS[i][2], pay: RATE_BANDS[i][3] }; }
+function linPts(p, actual) { var v = p.max * (p.zero - actual) / (p.zero - p.full); return Math.max(0, Math.min(p.max, v)); }
+function isoAdd(iso, n) { var p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function monthsBetween(a, b) { var out = [], m = a; while (m <= b && out.length < 36) { out.push(m); m = addMonths(m, 1); } return out; }
+function shortMonth(m) { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m.slice(5, 7) - 1]; }
+function periodName(a, b) { return a === b ? monthName(a) : shortMonth(a) + (a.slice(0, 4) !== b.slice(0, 4) ? ' ' + a.slice(0, 4) : '') + '–' + shortMonth(b) + ' ' + b.slice(0, 4); }
+function pct(x) { return Math.round(x * 1000) / 10 + '%'; }
+function r1(x) { return Math.round(x * 10) / 10; }
+function r2(x) { return Math.round(x * 100) / 100; }
+
+/** Loads the month data (the same call as the Monthly register) for every month in the period. Past months are kept for this session. */
+function rateLoad(months) {
+  var cur = today().slice(0, 7);
+  return pool(months, 3, function (m) {
+    if (RATE.cache[m] && m < cur) return Promise.resolve(RATE.cache[m]);
+    return loadMonth(m).then(function (r) { r = prepMonth(r); RATE.cache[m] = r; return r; });
+  });
+}
+
+/** Turns one employee-day into a rating status (policy section 4.1). */
+function rateDay(d, o, C) {
+  var off = !!C.off[weekdayOf(d.date)] || !!C.hol[d.date];
+  var c = o.code;
+  if (c === 'P') return 'P';
+  if (c === 'OD') return 'OD';
+  if (c === 'P1/2') return 'H';
+  if (c === 'WOP') return 'X';          // extra full day on a weekly off / holiday
+  if (c === 'WOP1/2') return 'XH';      // extra half day
+  if (c === 'A' || c === 'LOP') return 'A';
+  if (o.kind === 'Leave') return 'L';
+  if (c === 'HD') return 'HD';
+  if (c === 'WO') return 'WO';
+  return off ? 'WO' : '';
+}
+
+/** All metrics, scores and indicators for one employee over the period. */
+function rateEmployee(emp, months, cfg, C, pen, rb) {
+  var start = mins(S.data.settings && S.data.settings.OfficeStartTime);
+  if (start < 0) start = 9 * 60 + 30;
+  var grace = parseFloat((S.data.settings || {}).LateGraceMinutes); if (isNaN(grace)) grace = 5;
+  var lateAfter = start + grace, vlAfter = mins(cfg.veryLate), missAfter = mins(cfg.missedInAfter);
+  if (vlAfter < 0) vlAfter = 10 * 60; if (missAfter < 0) missAfter = 14 * 60;
+  var shiftH = parseFloat(cfg.shift[emp.empId]) || rules().basicHours || 9, shiftM = shiftH * 60, earlyBefore = start + shiftM - 5;
+  var days = [];
+  months.forEach(function (r) {
+    var e = r.employees.filter(function (x) { return x.employee.empId === emp.empId; })[0];
+    if (!e) return;
+    e.days.forEach(function (d, i) { if (d.date <= r.today) days.push({ d: d, o: e.info[i], m: r.month, st: rateDay(d, e.info[i], C) }); });
+  });
+  var worked = function (s) { return s === 'P' || s === 'OD' || s === 'H' || s === 'X' || s === 'XH' || s === 'L'; };
+  var first = null, last = null;
+  days.forEach(function (x) { if (worked(x.st)) { if (!first) first = x.d.date; last = x.d.date; } });
+  if (!first) return null;
+  days = days.filter(function (x) { return x.d.date >= first && x.d.date <= last; });
+  var t = { P: 0, OD: 0, H: 0, X: 0, A: 0, L: 0, leave: {}, bridging: 0, lateDays: 0, punched: 0, vlate: 0, early: 0, missed: 0, present: 0, missDen: 0,
+    full: 0, shortD: 0, short1h: 0, lostM: 0, shortLate: 0, shortEarly: 0, fullMins: 0, ot: 0, odOff: 0, odOut: 0, ins: [], month: {} };
+  var mon = function (m) { return t.month[m] || (t.month[m] = { work: 0, A: 0, H: 0, OD: 0, late: 0, punched: 0, ot: 0, X: 0, short: 0 }); };
+  days.forEach(function (x) {
+    var s = x.st, o = x.o, M = mon(x.m), a = mins(o.inTime), b = mins(o.outTime), hasOut = b >= 0;
+    var past = x.d.date < today();
+    if (o.ot) { t.ot += o.ot / 60; M.ot += o.ot / 60; }
+    if (s === 'P' || s === 'OD' || s === 'H' || s === 'A' || s === 'L') M.work++;
+    if (s === 'P') t.P++; else if (s === 'OD') { t.OD++; M.OD++; } else if (s === 'H') { t.H++; M.H++; }
+    else if (s === 'X') { t.X++; M.X++; if (x.d.mode === 'Site') t.odOff++; } else if (s === 'XH') { t.X += 0.5; M.X += 0.5; if (x.d.mode === 'Site') t.odOff += 0.5; }
+    else if (s === 'L') { t.L++; t.leave[o.code] = (t.leave[o.code] || 0) + 1; }
+    else if (s === 'A') {
+      t.A++; M.A++;
+      var wd = weekdayOf(x.d.date), offNext = function (iso) { return !!C.off[weekdayOf(iso)] || !!C.hol[iso]; };
+      if (wd === 1 || wd === 6 || offNext(isoAdd(x.d.date, -1)) || offNext(isoAdd(x.d.date, 1))) t.bridging++;
+    }
+    // presence, punctuality, punches
+    var presentW = s === 'P' || s === 'X' ? 1 : s === 'XH' ? 0.5 : 0;
+    t.present += presentW;
+    var checkLate = s === 'P' || s === 'X' || (s === 'OD' && cfg.odLate);
+    if (presentW || (s === 'OD' && cfg.odLate)) {
+      t.missDen += s === 'OD' ? 1 : presentW;
+      var missing = a >= missAfter || (!hasOut && past);
+      if (missing) t.missed += s === 'OD' ? 1 : presentW;
+    }
+    if (checkLate && a >= 0 && a < missAfter) {
+      t.punched++; M.punched++; t.ins.push(a);
+      if (a > lateAfter) { t.lateDays++; M.late++; }
+      if (a > vlAfter) t.vlate++;
+    }
+    if (s === 'P' && a >= 0 && a < missAfter && hasOut) {
+      var bb = b < a ? b + 1440 : b, w = bb - a;
+      if (b >= a && b < earlyBefore) t.early++;
+      t.full++; t.fullMins += w;
+      if (w < shiftM) {
+        t.shortD++; M.short++; t.lostM += shiftM - w; if (shiftM - w > 60) t.short1h++;
+        if (a > lateAfter) t.shortLate++; if (b >= a && b < earlyBefore) t.shortEarly++;
+      }
+    }
+    if (s === 'OD' && hasOut) t.odOut++;
+  });
+  t.work = t.P + t.OD + t.H + t.A + t.L;
+  var monthsIn = monthsBetween(first.slice(0, 7), last.slice(0, 7)).length;
+  // site trips: runs of OD days; weekly offs and holidays inside a run do not break it
+  var trips = [], run = 0, runMonths = {};
+  days.forEach(function (x) {
+    if (x.st === 'OD' || ((x.st === 'X' || x.st === 'XH') && x.d.mode === 'Site')) { run++; runMonths[x.m] = 1; }
+    else if (x.st === 'WO' || x.st === 'HD') { /* keep the run */ }
+    else { if (run) trips.push(run); run = 0; }
+  });
+  if (run) trips.push(run);
+  // metrics (section 5)
+  var m = {
+    abs: t.work ? t.A / t.work * 26 : 0, half: t.work ? t.H / t.work * 26 : 0,
+    late: t.punched ? t.lateDays / t.punched : 0, vlate: t.punched ? t.vlate / t.punched : 0,
+    early: t.present ? t.early / t.present : 0, short: t.full ? t.shortD / t.full : 0, miss: t.missDen ? t.missed / t.missDen : 0
+  };
+  var pts = {}, disc = 0;
+  RATE_PARAMS.forEach(function (p) { pts[p.k] = linPts(p, m[p.k]); });
+  var bridgeCut = t.A >= 4 && t.bridging / t.A >= 0.5;
+  if (bridgeCut) pts.abs = Math.max(0, pts.abs - 3);
+  RATE_PARAMS.forEach(function (p) { disc += pts[p.k]; });
+  // effort (section 8)
+  var effortA = (t.ot + 9 * t.X + 2 * t.OD) / monthsIn;
+  var bScores = [], b = rb[emp.empId] || {};
+  months.forEach(function (r) { if (r.month >= first.slice(0, 7) && r.month <= last.slice(0, 7) && b[r.month] !== undefined && b[r.month] !== '') bScores.push(+b[r.month]); });
+  var effortB = bScores.length ? bScores.reduce(function (s, v) { return s + v; }, 0) / bScores.length : null;
+  var tier = null, bonus = 0, route = '';
+  RATE_TIERS.forEach(function (T) {
+    if (tier) return;
+    if (effortA >= T[1]) { tier = T[0]; bonus = T[3]; route = 'A'; }
+    else if (effortB !== null && effortB >= T[2]) { tier = T[0]; bonus = T[3]; route = 'B'; }
+  });
+  var bonusNote = '';
+  if (bonus && disc < 40) { bonusNote = 'No bonus: Discipline below 40'; }
+  else if (bonus && cfg.warn[emp.empId]) { bonusNote = 'No bonus: warning / show-cause open'; }
+  var bonusApplied = bonusNote ? 0 : bonus;
+  var overall = Math.min(100, disc + bonusApplied);
+  var penDays = 0; Object.keys(pen).forEach(function (k) { penDays += parseFloat(pen[k][emp.empId]) || 0; });
+  t.ins.sort(function (x, y) { return x - y; });
+  var med = t.ins.length ? (t.ins.length % 2 ? t.ins[(t.ins.length - 1) / 2] : (t.ins[t.ins.length / 2 - 1] + t.ins[t.ins.length / 2]) / 2) : -1;
+  var res = {
+    emp: emp, first: first, last: last, months: monthsIn, t: t, m: m, pts: pts, bridgeCut: bridgeCut, shiftH: shiftH,
+    disc: disc, discBand: bandOf(disc), effortA: effortA, effortB: effortB, tier: tier, bonus: bonus, bonusApplied: bonusApplied, bonusNote: bonusNote, route: route,
+    overall: overall, band: bandOf(overall), stars: r1(overall / 20), median: med, avgHours: t.full ? t.fullMins / t.full / 60 : 0,
+    trips: trips, odMonths: 0, penalty: penDays, lateAfter: lateAfter, start: start, vlAfter: vlAfter
+  };
+  res.odMonths = Object.keys(t.month).filter(function (k) { return t.month[k].OD; }).length;
+  // punctuality trend: first 3 months vs last 3 months of the window
+  var mk = Object.keys(t.month).sort();
+  if (mk.length >= 6) {
+    var lp = function (list) { var l = 0, p = 0; list.forEach(function (k) { l += t.month[k].late; p += t.month[k].punched; }); return p ? l / p : 0; };
+    var a3 = lp(mk.slice(0, 3)), z3 = lp(mk.slice(-3));
+    res.trend = { from: a3, to: z3, dir: z3 - a3 >= 0.12 ? 'worsening' : a3 - z3 >= 0.12 ? 'improving' : 'steady' };
+  }
+  res.flags = [];
+  if (m.miss > 0.2) res.flags.push('Missing punch on ' + pct(m.miss) + ' of present days: check device / enrolment before acting');
+  if (shiftH !== (rules().basicHours || 9)) res.flags.push('Shift ' + shiftH + ' h');
+  return res;
+}
+
+/** Groups (policy section 3), ranks and summary for the period. */
+function rateAll(from, to) {
+  var months = monthsBetween(from, to);
+  return rateLoad(months).then(function (list) {
+    var cfg = rateCfg(), C = calInfo(), rb = routeB(), pen = {};
+    months.forEach(function (m) { pen[m] = penalties(m); });
+    var emps = {}, order = [];
+    list.forEach(function (r) { r.employees.forEach(function (e) { if (!emps[e.employee.empId]) { emps[e.employee.empId] = e.employee; order.push(e.employee); } }); });
+    var shortPeriod = months.length <= 3, recentFrom = shortPeriod ? from + '-08' : addMonths(to, -2) + '-01';
+    var out = { from: from, to: to, months: months, established: [], recent: [], leavers: [], excluded: [], nodata: [], generated: new Date() };
+    order.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (emp) {
+      if (cfg.exclude[emp.empId]) { out.excluded.push({ emp: emp, why: cfg.exclude[emp.empId] }); return; }
+      var r = rateEmployee(emp, list, cfg, C, pen, rb);
+      if (!r) { out.nodata.push(emp); return; }
+      if (r.last.slice(0, 7) < to) { r.group = 'Leaver'; out.leavers.push(r); return; }
+      var joinedBefore = emp.join && emp.join <= from + '-01';
+      r.group = !joinedBefore && r.first >= recentFrom ? 'Recent joinee' : 'Established';
+      r.provisional = r.group === 'Recent joinee';
+      (r.provisional ? out.recent : out.established).push(r);
+    });
+    [out.established, out.recent].forEach(function (g) {
+      g.sort(function (a, b) { return b.overall - a.overall || b.disc - a.disc; });
+      g.forEach(function (r, i) { r.rank = i + 1; r.of = g.length; });
+    });
+    RATE.res = out;
+    return out;
+  });
+}
+
+/** Strengths and concerns shown on the card (reported only). */
+function rateNotes(r) {
+  var t = r.t, m = r.m, s = [], c = [];
+  if (!t.A) s.push('Zero unauthorised absence in the period');
+  if (t.punched && m.late <= 0.10) s.push('Punctual: late on only ' + pct(m.late) + ' of days');
+  if (t.present && m.early <= 0.03) s.push('Completes the full shift (rarely leaves early)');
+  if (t.full && m.short <= 0.10) s.push('Completes ' + r.shiftH + ' h on ' + pct(1 - m.short) + ' of full days');
+  if (r.tier === 'Gold' || r.tier === 'Silver') s.push(r.tier + ' effort: ' + Math.round(t.ot) + ' h OT, ' + t.X + ' off-days worked, ' + t.OD + ' site days');
+  if (t.work && t.OD / t.work >= 0.15) s.push('Site-heavy role: ' + t.OD + ' on-duty days');
+  if (r.avgHours >= 10) s.push('Long working days: average ' + r1(r.avgHours) + ' h');
+  if (r.trend && r.trend.dir === 'improving') s.push('Punctuality improving: late ' + pct(r.trend.from) + ' → ' + pct(r.trend.to));
+  if (t.A >= 3) c.push(t.A + ' unauthorised absence days' + (r.bridgeCut ? ' (bridging pattern: 3 points deducted)' : ''));
+  else if (t.A) c.push(t.A + ' unauthorised absence day' + (t.A > 1 ? 's' : ''));
+  if (m.late > 0.2) c.push('Late on ' + pct(m.late) + ' of days (' + t.lateDays + ' days)');
+  if (t.vlate >= 5) c.push(t.vlate + ' arrivals after ' + hm(r.vlAfter));
+  if (r.months && t.H / r.months >= 0.5) c.push(t.H + ' half days');
+  if (m.early > 0.05) c.push('Leaves early on ' + pct(m.early) + ' of days');
+  if (m.short > 0.2) c.push('Under ' + r.shiftH + ' h on ' + pct(m.short) + ' of full days');
+  if (m.miss > 0.1) c.push('Missing punch on ' + pct(m.miss) + ' of days' + (m.miss > 0.2 ? ' (check device / process first)' : ''));
+  if (r.trend && r.trend.dir === 'worsening') c.push('Punctuality worsening: late ' + pct(r.trend.from) + ' → ' + pct(r.trend.to));
+  if (r.bonusNote) c.push(r.bonusNote);
+  return { s: s, c: c };
+}
+
+/* ---------- the page */
+RENDER.rating = function (force) {
+  var t = today(), cm = t.slice(0, 7);
+  if (!UI.rateTo) { UI.rateTo = addMonths(cm, -1); var y = +UI.rateTo.slice(0, 4), mo = +UI.rateTo.slice(5, 7); UI.rateFrom = (mo >= 4 ? y : y - 1) + '-04'; }
+  if (!UI.rateGroup) UI.rateGroup = 'established';
+  $('view').innerHTML = '<div class="bar"><div class="f"><label>From month</label><input type="month" id="raFrom" value="' + UI.rateFrom + '" max="' + cm + '"></div>' +
+    '<div class="f"><label>To month</label><input type="month" id="raTo" value="' + UI.rateTo + '" max="' + cm + '"></div>' +
+    '<button class="btn" id="raGo">Calculate</button>' +
+    '<div class="f"><label>Search</label><input id="raQ" placeholder="Name, ID, dept" value="' + esc(UI.q) + '"></div><span class="sp"></span>' +
+    '<button class="btn ghost" id="raSet">Rating settings</button><button class="btn ghost" id="raCards" disabled>Print rating cards</button><button class="btn" id="raXl" disabled>Export to Excel</button></div>' +
+    '<div id="raOut"><div class="empty">Loading ' + monthsBetween(UI.rateFrom, UI.rateTo).length + ' month(s) of attendance…</div></div>';
+  $('raGo').onclick = function () {
+    var f = val('raFrom'), to = val('raTo');
+    if (!f || !to || f > to) { toast('Choose a From month that is not after the To month', true); return; }
+    if (monthsBetween(f, to).length > 12) { toast('Choose at most 12 months', true); return; }
+    UI.rateFrom = f; UI.rateTo = to; RENDER.rating();
+  };
+  $('raSet').onclick = function () { rateSettings(); };
+  if (force) { var cur = today().slice(0, 7); Object.keys(RATE.cache).forEach(function (k) { if (k >= cur || force === true) delete RATE.cache[k]; }); }
+  return rateAll(UI.rateFrom, UI.rateTo).then(function (res) { drawRating(res); }).catch(function (e) { $('raOut').innerHTML = '<div class="note">' + esc(e.message) + '</div>'; });
+};
+
+function drawRating(res) {
+  var g = UI.rateGroup === 'recent' ? res.recent : res.established;
+  var list = g.filter(function (r) { return matches(UI.q, [r.emp.empId, r.emp.name, r.emp.dept]); });
+  var cnt = function (arr, fn) { var o = {}; arr.forEach(function (r) { var k = fn(r); o[k] = (o[k] || 0) + 1; }); return o; };
+  var bands = cnt(g, function (r) { return r.band.code; }), tiers = cnt(g, function (r) { return r.tier || 'None'; });
+  var tiles = [['A', 'Excellent (85+)'], ['B', 'Good (70–84.9)'], ['C', 'Needs improvement (55–69.9)'], ['D', 'Poor (40–54.9)'], ['E', 'Critical (below 40)']].map(function (b) {
+    return '<div class="tile"><b>' + (bands[b[0]] || 0) + '</b><span>Band ' + b[0] + ' · ' + b[1] + '</span></div>'; }).join('') +
+    '<div class="tile"><b>' + (tiers.Gold || 0) + ' / ' + (tiers.Silver || 0) + ' / ' + (tiers.Bronze || 0) + '</b><span>Effort tiers Gold / Silver / Bronze</span></div>';
+  var cols = [
+    { h: 'Rank', v: function (r) { return r.rank; }, cls: 'r' },
+    { h: 'Emp ID', v: function (r) { return r.emp.empId; } },
+    { h: 'Employee', v: function (r) { return r.emp.name; }, html: function (r) { return '<a href="#" data-rc="' + esc(r.emp.empId) + '">' + esc(r.emp.name) + '</a>' + (r.emp.dept ? '<br><span class="mut sm">' + esc(r.emp.dept) + '</span>' : ''); } },
+    { h: 'Months', v: function (r) { return r.months; }, cls: 'r' },
+    { h: 'Work days', v: function (r) { return r.t.work; }, cls: 'r' },
+    { h: 'Absent', v: function (r) { return r.t.A; }, cls: 'r' },
+    { h: 'Half days', v: function (r) { return r.t.H; }, cls: 'r' },
+    { h: 'Late %', v: function (r) { return r.m.late; }, html: function (r) { return pct(r.m.late); }, cls: 'r' },
+    { h: 'Very late %', v: function (r) { return r.m.vlate; }, html: function (r) { return pct(r.m.vlate); }, cls: 'r' },
+    { h: 'Early exit %', v: function (r) { return r.m.early; }, html: function (r) { return pct(r.m.early); }, cls: 'r' },
+    { h: 'Short-day %', v: function (r) { return r.m.short; }, html: function (r) { return pct(r.m.short); }, cls: 'r' },
+    { h: 'Missed punch %', v: function (r) { return r.m.miss; }, html: function (r) { return pct(r.m.miss) + (r.m.miss > 0.2 ? ' <b title="Check the device or enrolment first">!</b>' : ''); }, cls: 'r' },
+    { h: 'Discipline', v: function (r) { return r.disc; }, html: function (r) { return '<b>' + Math.round(r.disc) + '</b> ' + r.discBand.code; }, cls: 'r' },
+    { h: 'Effort h/mo', v: function (r) { return r.effortA; }, html: function (r) { return r1(r.effortA) + (r.effortB !== null ? '<br><span class="mut sm">office ' + r1(r.effortB) + '</span>' : ''); }, cls: 'r' },
+    { h: 'Tier', v: function (r) { return r.bonus; }, html: function (r) { return (r.tier || '–') + (r.bonusApplied ? ' +' + r.bonusApplied : r.bonusNote ? ' <span class="mut sm" title="' + esc(r.bonusNote) + '">(no bonus)</span>' : ''); } },
+    { h: 'Overall', v: function (r) { return r.overall; }, html: function (r) { return '<b style="font-size:15px">' + Math.round(r.overall) + '</b>'; }, cls: 'r' },
+    { h: '1–5', v: function (r) { return r.stars; }, html: function (r) { return r.stars.toFixed(1); }, cls: 'r' },
+    { h: 'Band', v: function (r) { return r.band.code; }, html: function (r) { return '<b>' + r.band.code + '</b> <span class="sm">' + r.band.name + '</span>'; } },
+    { h: 'Incentive', v: function (r) { return r.band.pay; }, html: function (r) { return r.band.pay + '%'; }, cls: 'r' }
+  ];
+  var other = '';
+  if (res.leavers.length) other += '<p class="sm"><b>Not rated, no attendance in ' + monthName(res.to) + ' (leavers):</b> ' + res.leavers.map(function (r) { return esc(r.emp.name); }).join(', ') + '</p>';
+  if (res.excluded.length) other += '<p class="sm"><b>Excluded in Rating settings:</b> ' + res.excluded.map(function (x) { return esc(x.emp.name) + ' (' + esc(x.why) + ')'; }).join(', ') + '</p>';
+  if (res.nodata.length) other += '<p class="sm mut">No attendance in the period: ' + res.nodata.map(function (e) { return esc(e.name); }).join(', ') + '</p>';
+  var flagged = g.filter(function (r) { return r.m.miss > 0.2; });
+  $('raOut').innerHTML =
+    '<div class="bar" style="margin-bottom:10px"><div class="chips" id="raGrp"><button data-g="established" class="' + (UI.rateGroup !== 'recent' ? 'on' : '') + '">Established team (' + res.established.length + ')</button>' +
+    '<button data-g="recent" class="' + (UI.rateGroup === 'recent' ? 'on' : '') + '">Recent joinees, provisional (' + res.recent.length + ')</button></div></div>' +
+    '<h3 style="margin:0 0 4px">' + esc((S.company || '') + ' · Attendance & punctuality rating, ' + periodName(res.from, res.to)) + '</h3>' +
+    '<p class="mut sm" style="margin:0 0 12px">Policy KEM-HR-POL-001 v1.2. Overall = Discipline (100) + effort bonus (Gold +10, Silver +6, Bronze +3), capped at 100. ' +
+    (UI.rateGroup === 'recent' ? 'Recent joinees are rated on 1–3 months of data: use for coaching only, not for incentive or disciplinary decisions. ' : '') +
+    (res.to >= today().slice(0, 7) ? 'The last month is not over: it counts up to today. ' : '') + 'Click a name for the rating card.</p>' +
+    (flagged.length ? '<div class="note">Check before finalising: ' + flagged.map(function (r) { return esc(r.emp.name); }).join(', ') + ' miss a punch on more than 20% of present days (policy section 14). Check the device, enrolment or process before it counts against them.</div>' : '') +
+    '<div class="tiles">' + tiles + '</div>' +
+    table('raT', cols, list, 'No employees in this group') + other;
+  $('raGrp').onclick = function (ev) { var b = ev.target.closest('button[data-g]'); if (b) { UI.rateGroup = b.dataset.g; drawRating(res); } };
+  searchBox('raQ', function () { drawRating(res); });
+  $('raOut').onclick = function (ev) { var a = ev.target.closest('[data-rc]'); if (a) { ev.preventDefault(); rateCardModal(res, a.dataset.rc); } };
+  $('raXl').disabled = $('raCards').disabled = false;
+  $('raXl').onclick = function () { ratingExcel(res); };
+  $('raCards').onclick = function () { printCards(res, UI.rateGroup === 'recent' ? res.recent : res.established); };
+}
+
+function findRated(res, empId) { return res.established.concat(res.recent).filter(function (r) { return r.emp.empId === empId; })[0]; }
+
+/** On-screen card with the manager inputs (office effort score, open warning). */
+function rateCardModal(res, empId) {
+  var r = findRated(res, empId); if (!r) return;
+  var cfg = rateCfg(), rb = routeB(), b = rb[empId] || {};
+  var ms = res.months.filter(function (m) { return m >= r.first.slice(0, 7) && m <= r.last.slice(0, 7); });
+  var html = '<div class="rcard-screen">' + cardHtml(r, res) + '</div>' +
+    '<h3 style="margin:18px 0 4px">Manager inputs</h3><p class="mut sm" style="margin:0">Office staff (Route B): score 0–12 a month = deadlines met early + support in peak periods + extra responsibility + improvement with evidence, each 0–3. Saved on this PC.</p>' +
+    '<div class="two">' + ms.map(function (m) { return '<div><label>' + monthName(m) + '</label><input type="number" min="0" max="12" step="1" data-rbm="' + m + '" value="' + esc(b[m] === undefined ? '' : b[m]) + '" placeholder="not scored"></div>'; }).join('') + '</div>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="rcWarn"' + (cfg.warn[empId] ? ' checked' : '') + '> A warning or show-cause notice is open (no effort bonus)</label>';
+  modal(r.emp.name + ' · rating card', html, {
+    saveText: 'Save and recalculate', wide: true, noFocus: true, left: '<button class="btn ghost" type="button" id="rcPrint">Print this card</button>',
+    save: function () {
+      var nb = {};
+      $('modal').querySelectorAll('[data-rbm]').forEach(function (i) {
+        var v = i.value.trim(); if (v === '') return;
+        var n = +v; if (isNaN(n) || n < 0 || n > 12) throw new Error('Office effort scores are 0 to 12');
+        nb[i.dataset.rbm] = n;
+      });
+      Object.keys(b).forEach(function (m) { if (ms.indexOf(m) < 0) nb[m] = b[m]; });
+      if (Object.keys(nb).length) rb[empId] = nb; else delete rb[empId];
+      store.set('rateB', JSON.stringify(rb));
+      cfg = rateCfg(); if ($('rcWarn').checked) cfg.warn[empId] = true; else delete cfg.warn[empId]; saveRateCfg(cfg);
+      setTimeout(function () { rateAll(res.from, res.to).then(drawRating); }, 0);
+      return 'Saved';
+    }
+  });
+  $('rcPrint').onclick = function () { printCards(res, [r], true); };
+}
+
+/** Settings that are not in the backend: very-late time, shift exceptions, exclusions. Saved on this PC. */
+function rateSettings() {
+  var cfg = rateCfg(), emps = activeEmps().slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+  var s = S.data.settings || {};
+  var html = '<p class="mut sm">Late = punch-in after Office start + grace from Settings (now ' + esc(s.OfficeStartTime || '09:30') + ' + ' + esc(s.LateGraceMinutes || 0) + ' min). These rating settings are saved on this PC.</p><div class="two">' +
+    '<div><label>Very late after</label><input type="time" id="rsVl" value="' + esc(cfg.veryLate) + '"></div>' +
+    '<div><label>Punch-in at or after this is a missed in-punch</label><input type="time" id="rsMi" value="' + esc(cfg.missedInAfter) + '"></div>' +
+    '<div><label>Site (OD) days</label><select id="rsOd"><option value="1">Check app check-in time for late arrival (site-log rule)</option><option value="0"' + (cfg.odLate ? '' : ' selected') + '>Do not check OD days</option></select></div></div>' +
+    '<h4 style="margin:16px 0 4px">Employees</h4><p class="mut sm" style="margin:0 0 6px">Shift hours: leave blank for the normal ' + (rules().basicHours || 9) + ' h (e.g. 7.5 for housekeeping). Exclude: outsourced, consultant or on hold.</p>' +
+    '<div style="max-height:45vh;overflow:auto;border:1px solid var(--line);border-radius:8px"><table class="t"><thead><tr><th>Emp ID</th><th>Name</th><th>Shift hours</th><th>Exclude (reason)</th></tr></thead><tbody>' +
+    emps.map(function (e) {
+      return '<tr><td>' + esc(e.empId) + '</td><td>' + esc(e.name) + ' <span class="mut sm">' + esc(e.dept || '') + '</span></td>' +
+        '<td><input type="number" step="0.5" min="1" max="16" style="width:90px" data-sh="' + esc(e.empId) + '" value="' + esc(cfg.shift[e.empId] || '') + '"></td>' +
+        '<td><select data-ex="' + esc(e.empId) + '" style="width:160px">' + ['', 'Outsourced', 'Consultant', 'On hold', 'Other'].map(function (o) { return '<option' + (cfg.exclude[e.empId] === o ? ' selected' : '') + ' value="' + o + '">' + (o || 'Rated') + '</option>'; }).join('') + '</select></td></tr>';
+    }).join('') + '</tbody></table></div>';
+  modal('Rating settings', html, {
+    wide: true,
+    save: function () {
+      var c = rateCfg();
+      c.veryLate = val('rsVl') || '10:00'; c.missedInAfter = val('rsMi') || '14:00'; c.odLate = val('rsOd') === '1';
+      c.shift = {}; c.exclude = {};
+      $('modal').querySelectorAll('[data-sh]').forEach(function (i) { var v = parseFloat(i.value); if (v) c.shift[i.dataset.sh] = v; });
+      $('modal').querySelectorAll('[data-ex]').forEach(function (i) { if (i.value) c.exclude[i.dataset.ex] = i.value; });
+      saveRateCfg(c);
+      setTimeout(function () { if (S.view === 'rating' && RATE.res) rateAll(RATE.res.from, RATE.res.to).then(drawRating); }, 0);
+      return 'Rating settings saved';
+    }
+  });
+}
+
+/* ---------- rating card (black and white, one A4 page) */
+function cardHtml(r, res) {
+  var t = r.t, m = r.m, n = rateNotes(r);
+  var keys = [
+    [t.A, 'Unauthorised absent days', r2(m.abs) + '/mo'], [pct(m.late), 'Late arrivals (after ' + hm(r.lateAfter) + ')', t.lateDays + ' days'],
+    [t.vlate, 'Arrivals after ' + hm(r.vlAfter), pct(m.vlate)], [t.H, 'Half days', ''],
+    [hm(r.median) || '–', 'Median punch-in', 'shift ' + hm(r.start)], [r.avgHours ? r1(r.avgHours) + ' h' : '–', 'Avg hours / full day', ''],
+    [Math.round(t.ot) + ' h', 'Overtime', ''], [t.X, 'Sundays / off-days worked', ''],
+    [t.OD, 'On-site days (OD)', t.work ? pct(t.OD / t.work) + ' of days' : ''], [r.trips.length, 'Site visits (trips)', r.trips.length ? 'avg ' + r1(t.OD / r.trips.length) + ' d' : ''],
+    [r.trips.length ? Math.max.apply(null, r.trips) + ' d' : '–', 'Longest site stint', ''], [r.odMonths + '/' + r.months, 'Months with site work', ''],
+    [t.shortD, 'Days under ' + r.shiftH + ' h', t.full ? pct(m.short) + ' of ' + t.full : ''], [t.short1h, 'Days short by more than 1 h', ''],
+    [r1(t.lostM / 60) + ' h', 'Hours lost on short days', t.shortD ? 'avg ' + Math.round(t.lostM / t.shortD) + ' min' : ''],
+    [t.shortD ? (t.shortLate >= t.shortEarly ? 'Late in' : 'Early out') : '–', 'Main cause of short days', t.shortD ? t.shortLate + ' late / ' + t.shortEarly + ' early' : '']
+  ];
+  var bar = function (v, max) { var w = Math.max(0, Math.min(100, v / max * 100)); return '<div class="rbar"><i style="width:' + w + '%"></i></div>'; };
+  var act = { abs: r2(m.abs) + ' / month (' + t.A + ' of ' + t.work + ')', half: r2(m.half) + ' / month (' + t.H + ')', late: pct(m.late) + ' (' + t.lateDays + ' of ' + t.punched + ')',
+    vlate: pct(m.vlate) + ' (' + t.vlate + ' of ' + t.punched + ')', early: pct(m.early) + ' (' + t.early + ' of ' + r1(t.present) + ')', short: pct(m.short) + ' (' + t.shortD + ' of ' + t.full + ')', miss: pct(m.miss) + ' (' + r1(t.missed) + ' of ' + r1(t.missDen) + ')' };
+  var leave = Object.keys(t.leave).map(function (k) { return k + ' ' + t.leave[k]; }).join(', ');
+  var mk = Object.keys(t.month).sort();
+  return '<div class="rc">' +
+    '<div class="rc-h"><div><div class="rc-name">' + esc(r.emp.name) + '</div><div>' + esc(r.emp.empId) + (r.emp.dept ? ' · ' + esc(r.emp.dept) : '') + ' · ' + periodName(res.from, res.to) + ' · ' + r.months + ' month(s)</div></div>' +
+    '<div style="text-align:right"><b>' + (r.provisional ? 'Recent joinee (provisional)' : 'Established team') + ' · Rank ' + r.rank + ' of ' + r.of + '</b><div class="sm">ATTENDANCE & PUNCTUALITY RATING CARD</div></div></div>' +
+    '<div class="rc-top"><div class="rc-score"><b>' + Math.round(r.overall) + '</b><span>Overall rating / 100</span></div>' +
+    '<div class="rc-box"><span>Overall band</span><b>' + r.band.code + '</b>' + r.band.name + '<br>Rating ' + r.stars.toFixed(1) + ' / 5</div>' +
+    '<div class="rc-box"><span>Discipline score</span><b>' + Math.round(r.disc) + '</b>Band ' + r.discBand.code + ' · ' + r.discBand.name + '</div>' +
+    '<div class="rc-box"><span>Extra effort</span><b>' + (r.tier || 'No tier') + '</b>' + r1(r.effortA) + ' h/mo' + (r.effortB !== null ? ' · office ' + r1(r.effortB) : '') + '<br>bonus +' + r.bonusApplied + '</div>' +
+    '<div class="rc-box"><span>Days</span><b>' + t.work + '</b>work days<br>Office ' + t.P + ' · Site ' + t.OD + ' · Half ' + t.H + '<br>Leave ' + t.L + (leave ? ' (' + esc(leave) + ')' : '') + ' · Absent ' + t.A + '</div></div>' +
+    '<p class="sm" style="margin:4px 0 10px">' + (r.provisional ? 'Provisional: based on ' + r.months + ' month(s) of data. For coaching only.' : 'Full rating (' + r.months + ' months of data).') +
+    (r.bonusNote ? ' ' + esc(r.bonusNote) + '.' : '') + ' Incentive at this band: ' + r.band.pay + '%.</p>' +
+    '<h4>Key numbers</h4><div class="rc-keys">' + keys.map(function (k) { return '<div><b>' + esc(k[0]) + '</b><small>' + esc(k[2]) + '</small><span>' + esc(k[1]) + '</span></div>'; }).join('') + '</div>' +
+    '<h4>Score breakdown</h4><table class="rc-t"><thead><tr><th>Parameter</th><th>Actual</th><th style="width:34%"></th><th>Points</th></tr></thead><tbody>' +
+    RATE_PARAMS.map(function (p) { return '<tr><td>' + p.short + '</td><td>' + esc(act[p.k]) + (p.k === 'abs' && r.bridgeCut ? ' · bridging −3' : '') + '</td><td>' + bar(r.pts[p.k], p.max) + '</td><td>' + r1(r.pts[p.k]) + ' / ' + p.max + '</td></tr>'; }).join('') +
+    '<tr class="tot"><td>Discipline score</td><td></td><td>' + bar(r.disc, 100) + '</td><td>' + r1(r.disc) + ' / 100</td></tr>' +
+    '<tr><td>Effort bonus (' + (r.tier || 'no tier') + ')</td><td>' + (r.route === 'B' ? 'Office score ' + r1(r.effortB) : r1(r.effortA) + ' h/month') + '</td><td>' + bar(r.bonusApplied, 10) + '</td><td>+' + r.bonusApplied + ' / 10</td></tr>' +
+    '<tr class="tot"><td>Overall rating</td><td>' + r1(r.disc) + ' + ' + r.bonusApplied + (r.disc + r.bonusApplied > 100 ? ', capped' : '') + '</td><td>' + bar(r.overall, 100) + '</td><td>' + Math.round(r.overall) + ' / 100</td></tr></tbody></table>' +
+    '<h4>Monthly trend</h4><table class="rc-t c"><thead><tr><th></th>' + mk.map(function (k) { return '<th>' + shortMonth(k) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    [['Work days', 'work'], ['Absent', 'A'], ['Half days', 'H'], ['On site (OD)', 'OD'], ['Off-days worked', 'X'], ['Short days', 'short']].map(function (row) {
+      return '<tr><td>' + row[0] + '</td>' + mk.map(function (k) { return '<td>' + (t.month[k][row[1]] || '·') + '</td>'; }).join('') + '</tr>'; }).join('') +
+    '<tr><td>Late %</td>' + mk.map(function (k) { var x = t.month[k]; return '<td>' + (x.punched ? Math.round(x.late / x.punched * 100) + '%' : '·') + '</td>'; }).join('') + '</tr>' +
+    '<tr><td>OT hours</td>' + mk.map(function (k) { return '<td>' + (Math.round(t.month[k].ot) || '·') + '</td>'; }).join('') + '</tr></tbody></table>' +
+    '<div class="rc-sc"><div><h4>Strengths</h4>' + (n.s.length ? n.s.map(function (x) { return '<div>+ ' + esc(x) + '</div>'; }).join('') : '<div class="mut">–</div>') + '</div>' +
+    '<div><h4>Concerns</h4>' + (n.c.length ? n.c.map(function (x) { return '<div>! ' + esc(x) + '</div>'; }).join('') : '<div class="mut">None</div>') + '</div></div>' +
+    '<div class="rc-f">Policy KEM-HR-POL-001 v1.2 · Overall = Discipline + effort bonus (max 100) · Attendance data ' + periodName(res.from, res.to) + ' · Shift ' + hm(r.start) + '–' + hm(r.start + r.shiftH * 60) + ', late after ' + hm(r.lateAfter) +
+    (r.penalty ? ' · HR penalty days ' + r.penalty + ' (reference only)' : '') + '<br>Reviewed by ____________________ &nbsp; Signed off (TD / MD) ____________________ &nbsp; Date ____________</div></div>';
+}
+
+/** Summary page + one card per employee, printed from this window (Save as PDF in the print dialog). */
+function printCards(res, group, single) {
+  var title = (group === res.recent ? 'Recent joinees – provisional overall ratings' : 'Overall ratings – established team');
+  var sum = '<div class="rc"><div class="rc-h"><div><div class="rc-name">' + esc(title) + '</div><div>' + esc(S.company || '') + ' · ' + periodName(res.from, res.to) + ' · ' + group.length + ' employees</div></div></div>' +
+    '<table class="rc-t"><thead><tr><th>Rank</th><th>Employee</th><th>Discipline</th><th>Effort</th><th style="width:30%"></th><th>Overall</th><th>Band</th><th>Incentive</th></tr></thead><tbody>' +
+    group.map(function (r) { return '<tr><td>' + r.rank + '</td><td>' + esc(r.emp.name) + '</td><td>' + Math.round(r.disc) + ' (' + r.discBand.code + ')</td><td>' + (r.tier ? r.tier + ' +' + r.bonusApplied : '–') + '</td><td><div class="rbar"><i style="width:' + r.overall + '%"></i></div></td><td><b>' + Math.round(r.overall) + '</b></td><td>' + r.band.code + ' ' + r.band.name + '</td><td>' + r.band.pay + '%</td></tr>'; }).join('') +
+    '</tbody></table><p class="sm"><b>Bands:</b> ' + ['A', 'B', 'C', 'D', 'E'].map(function (k) { return k + ' ' + group.filter(function (r) { return r.band.code === k; }).length; }).join(' · ') +
+    ' &nbsp; <b>Effort tiers:</b> ' + ['Gold', 'Silver', 'Bronze'].map(function (k) { return k + ' ' + group.filter(function (r) { return r.tier === k; }).length; }).join(' · ') + ' · No tier ' + group.filter(function (r) { return !r.tier; }).length + '</p><p class="sm">Overall = Discipline (100) + effort bonus (Gold +10, Silver +6, Bronze +3), capped at 100; no bonus if Discipline is below 40 or a warning is open. ' +
+    (group === res.recent ? 'These ratings are based on 1–3 months of data and are indicative only. Use them for early coaching, not for incentive or disciplinary decisions.' : '') + '</p></div>';
+  var p = $('printCards'); if (!p) { p = document.createElement('div'); p.id = 'printCards'; document.body.appendChild(p); }
+  p.innerHTML = (single ? '' : sum) + group.map(function (r) { return cardHtml(r, res); }).join('');
+  document.body.classList.add('printing-cards');
+  var done = function () { document.body.classList.remove('printing-cards'); p.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(function () { window.print(); }, 50);
+}
+
+/* ---------- Excel export (plain black and white, like the rating workbook) */
+function ratingExcel(res) {
+  var H = { b: true, border: 'thin', h: 'center', wrap: true, v: 'center' }, B = { border: 'hair' }, N = function (f) { return { border: 'hair', num: f }; };
+  var T = { b: true, sz: 14 };
+  var c = function (v, s) { return { v: v, s: s || B }; };
+  var head = ['Rank', 'Emp ID', 'Employee', 'Department', 'Group', 'Months', 'From', 'To', 'Working days', 'Present (office)', 'On-site (OD)', 'Half days', 'Leave', 'Unauth. absent (A)', 'Bridging absences',
+    'Sun/off-days worked', 'Late days', 'Punched days', 'Very late', 'Early exits', 'Missed punches', 'Full days measured', 'Short days', 'OT hours', 'HR penalty days', 'Avg hrs/day', 'Median in-time',
+    'Absent / month', 'Half days / month', 'Late %', 'Very late %', 'Early exit %', 'Short-day %', 'Missed punch %',
+    'Absence (25)', 'Half day (10)', 'Late (25)', 'Very late (10)', 'Early exit (10)', 'Full shift (10)', 'Punch (10)', 'DISCIPLINE SCORE (100)', 'Discipline band',
+    'Effort hrs / month (Route A)', 'Office score (Route B)', 'Effort tier', 'Effort bonus', 'OVERALL RATING (100)', 'Overall rating (1–5)', 'Overall band', 'Incentive %', 'Strengths', 'Concerns'];
+  var row = function (r) {
+    var t = r.t, m = r.m, n = rateNotes(r);
+    return [r.rank, r.emp.empId, r.emp.name, r.emp.dept || '', r.group, r.months, dd(r.first), dd(r.last), t.work, t.P, t.OD, t.H, t.L, t.A, t.bridging, t.X, t.lateDays, t.punched, t.vlate, t.early, r2(t.missed), t.full, t.shortD,
+      r1(t.ot), r.penalty, r2(r.avgHours), r.median >= 0 ? hm(r.median) : '', r2(m.abs), r2(m.half)].map(function (v) { return c(v); })
+      .concat([m.late, m.vlate, m.early, m.short, m.miss].map(function (v) { return c(v, N('0.0%')); }))
+      .concat(RATE_PARAMS.map(function (p) { return c(r2(r.pts[p.k]), N('0.00')); }))
+      .concat([c(Math.round(r.disc), st(B, { b: true })), c(r.discBand.code + ' – ' + r.discBand.name), c(r1(r.effortA)), c(r.effortB === null ? '' : r1(r.effortB)), c(r.tier || '–'), c(r.bonusApplied),
+        c(Math.round(r.overall), st(B, { b: true })), c(r.stars), c(r.band.code + ' – ' + r.band.name), c(r.band.pay / 100, N('0%')), c(n.s.join('; ')), c(n.c.join('; '))]);
+  };
+  var widths = [5, 8, 22, 14, 13, 7, 10, 10].concat(head.slice(8, 51).map(function () { return 9; })).concat([50, 50]);
+  var board = function (title, group) {
+    return [[c(title, T)], [c((S.company || '') + ' · ' + periodName(res.from, res.to) + ' · Policy KEM-HR-POL-001 v1.2 · generated ' + dd(localToday()))], [], head.map(function (h) { return c(h, H); })].concat(group.map(row));
+  };
+  var allR = res.established.concat(res.recent);
+  var od = [[c('On-site (OD) statistics', T)], [], ['Employee', 'Group', 'Work days', 'OD days', '% of work days', 'Site trips', 'Avg trip (days)', 'Longest stint (days)', 'OD on off-days', 'OD days with check-out'].concat(res.months.map(shortMonth)).map(function (h) { return c(h, H); })]
+    .concat(allR.filter(function (r) { return r.t.OD || r.t.odOff; }).sort(function (a, b) { return b.t.OD - a.t.OD; }).map(function (r) {
+      var t = r.t;
+      return [r.emp.name, r.group, t.work, t.OD, { v: t.work ? t.OD / t.work : 0, s: N('0%') }, r.trips.length, r.trips.length ? r1(t.OD / r.trips.length) : 0, r.trips.length ? Math.max.apply(null, r.trips) : 0, t.odOff, t.odOut]
+        .concat(res.months.map(function (m) { return t.month[m] ? t.month[m].OD : ''; })).map(function (v) { return v && v.s ? v : c(v); });
+    }));
+  var wh = [[c('Working hours', T)], [], ['Employee', 'Group', 'Required hrs', 'Avg hrs/day', 'Full days measured', 'Days under required', '% short', 'Short by >1 h', 'Hours lost', 'Avg shortfall (min)', 'Short – late arrival', 'Short – early exit']
+    .concat(res.months.map(function (m) { return 'Short ' + shortMonth(m); })).map(function (h) { return c(h, H); })]
+    .concat(allR.slice().sort(function (a, b) { return b.m.short - a.m.short; }).map(function (r) {
+      var t = r.t;
+      return [r.emp.name, r.group, r.shiftH, r2(r.avgHours), t.full, t.shortD, { v: r.m.short, s: N('0%') }, t.short1h, r1(t.lostM / 60), t.shortD ? Math.round(t.lostM / t.shortD) : 0, t.shortLate, t.shortEarly]
+        .concat(res.months.map(function (m) { return t.month[m] ? t.month[m].short : ''; })).map(function (v) { return v && v.s ? v : c(v); });
+    }));
+  var tr = [[c('Monthly trend', T)], [], [c('Late % by month (late days ÷ punched days)', { b: true })], ['Employee'].concat(res.months.map(shortMonth)).map(function (h) { return c(h, H); })]
+    .concat(allR.map(function (r) { return [c(r.emp.name)].concat(res.months.map(function (m) { var x = r.t.month[m]; return x && x.punched ? c(x.late / x.punched, N('0%')) : c(''); })); }))
+    .concat([[], [c('Unauthorised absent days by month', { b: true })], ['Employee'].concat(res.months.map(shortMonth)).map(function (h) { return c(h, H); })])
+    .concat(allR.map(function (r) { return [c(r.emp.name)].concat(res.months.map(function (m) { var x = r.t.month[m]; return c(x ? x.A : ''); })); }));
+  var cfg = rateCfg(), s = S.data.settings || {};
+  var rulesRows = [[c('Scoring rules', T)], [], ['Parameter', 'Max points', 'Full points at', 'Zero points at', 'Measured by'].map(function (h) { return c(h, H); })]
+    .concat(RATE_PARAMS.map(function (p) { return [c(p.name), c(p.max), p.unit === '%' ? c(p.full, N('0%')) : c(p.full + ' ' + p.unit), p.unit === '%' ? c(p.zero, N('0%')) : c(p.zero + ' ' + p.unit), c(p.measure)]; }))
+    .concat([[], [c('Points = Max × (Zero value − Actual) ÷ (Zero value − Full value), limited to 0 … Max. Bridging: 4+ absent days with half or more next to an off day, Monday or Saturday → −3 from absence points.')],
+      [], ['Band', 'Score', 'Meaning', 'Incentive %'].map(function (h) { return c(h, H); })])
+    .concat([['A', '85 – 100', 'Excellent', 1.2], ['B', '70 – 84.9', 'Good', 1], ['C', '55 – 69.9', 'Needs improvement', 0.75], ['D', '40 – 54.9', 'Poor', 0.5], ['E', 'Below 40', 'Critical', 0]].map(function (x) { return [c(x[0]), c(x[1]), c(x[2]), c(x[3], N('0%'))]; }))
+    .concat([[], ['Tier', 'Route A effort h/month', 'Route B office score', 'Bonus'].map(function (h) { return c(h, H); })])
+    .concat([['Gold', '30 or more', '8 or more', 10], ['Silver', '15 – 29.9', '5 – 7.9', 6], ['Bronze', '5 – 14.9', '2 – 4.9', 3], ['No tier', 'Below 5', 'Below 2', 0]].map(function (x) { return x.map(function (v) { return c(v); }); }))
+    .concat([[], [c('Settings used', { b: true })], [c('Shift start'), c(s.OfficeStartTime || '09:30')], [c('Late after (grace min)'), c(+(s.LateGraceMinutes || 0))], [c('Very late after'), c(cfg.veryLate)],
+      [c('Missed in-punch at or after'), c(cfg.missedInAfter)], [c('Site (OD) days checked for late'), c(cfg.odLate ? 'Yes' : 'No')], [c('Normal shift hours'), c(rules().basicHours || 9)],
+      [c('Shift exceptions'), c(Object.keys(cfg.shift).map(function (k) { return k + ': ' + cfg.shift[k] + ' h'; }).join(', ') || 'None')]]);
+  var notes = [
+    'Source: live attendance in the Google Sheet (app check-ins and the eSSL biometric machine; first punch = In, last punch = Out), with approved leaves, holidays and weekly offs from the system.',
+    'Effort hours per month (Route A) = (OT hours + 9 × Sundays/off-days worked + 2 × site (OD) days) ÷ months in the employee\'s window. OT follows the register rules (time above ' + (rules().basicHours || 9) + ' h when it is at least ' + rules().otMinHours + ' h).',
+    'Employment window: days before the first attended or leave day and after the last one in the period are ignored.',
+    'Groups: Established = started before the last 3 months of the period (or Join date before the period). Recent joinees = started in the last 3 months: provisional, coaching only. Leavers = no attendance in the last month: not rated.',
+    'Working days = present + site (OD) + half days + approved leave + absent. Loss-of-pay leave counts as unauthorised absence (A). Present days = office days + Sundays/off-days worked (half off-days count 0.5).',
+    'Missed punch = present day with no check-out, or a punch-in at or after ' + cfg.missedInAfter + '. ' + (cfg.odLate ? 'Site (OD) days count too: their app check-in time is the site reporting time, so after the late time it is a late arrival.' : 'Site (OD) days are not checked.'),
+    'Excluded: ' + (res.excluded.map(function (x) { return x.emp.name + ' (' + x.why + ')'; }).join(', ') || 'none') + '. Leavers: ' + (res.leavers.map(function (r) { return r.emp.name; }).join(', ') || 'none') + '.',
+    'Office effort scores (Route B), open warnings, shift exceptions and HR penalty days are entered in the admin app on this PC. Penalty days are shown for reference only and are not scored.'
+  ];
+  saveXlsx('Attendance rating ' + res.from + ' to ' + res.to, [
+    { name: 'Scorecard', rows: board('Attendance & punctuality rating – established team', res.established), cols: widths, freeze: { row: 4, col: 3 }, landscape: true },
+    { name: 'Recent Joinees', rows: board('Recent joinees – provisional ratings (coaching only)', res.recent), cols: widths, freeze: { row: 4, col: 3 }, landscape: true },
+    { name: 'Site (OD) Stats', rows: od, cols: [22, 13, 9, 9, 9, 9, 9, 9, 9, 11].concat(res.months.map(function () { return 6; })), freeze: { row: 3, col: 1 } },
+    { name: 'Working Hours', rows: wh, cols: [22, 13, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9].concat(res.months.map(function () { return 7; })), freeze: { row: 3, col: 1 } },
+    { name: 'Monthly Trend', rows: tr, cols: [22].concat(res.months.map(function () { return 8; })) },
+    { name: 'Scoring Rules', rows: rulesRows, cols: [30, 22, 18, 18, 46] },
+    { name: 'Method & Notes', rows: [[c('Method & assumptions', T)], []].concat(notes.map(function (x, i) { return [c((i + 1) + '. ' + x, { wrap: true, v: 'top' })]; })), cols: [130] }
+  ]);
+}
 
 /* ------------------------------------------------------------ start */
 (function init() {

@@ -1477,7 +1477,8 @@ function rateDay(d, o, C) {
   if (c === 'P1/2') return 'H';
   if (c === 'WOP') return 'X';          // extra full day on a weekly off / holiday
   if (c === 'WOP1/2') return 'XH';      // extra half day
-  if (c === 'A' || c === 'LOP') return 'A';
+  if (c === 'A') return 'A';
+  if (c === 'LOP') return 'LOP';       // loss of pay: its own category, not unauthorised absence
   if (o.kind === 'Leave') return 'L';
   if (c === 'HD') return 'HD';
   if (c === 'WO') return 'WO';
@@ -1498,21 +1499,22 @@ function rateEmployee(emp, months, cfg, C, pen, rb) {
     if (!e) return;
     e.days.forEach(function (d, i) { if (d.date <= r.today) days.push({ d: d, o: e.info[i], m: r.month, st: rateDay(d, e.info[i], C) }); });
   });
-  var worked = function (s) { return s === 'P' || s === 'OD' || s === 'H' || s === 'X' || s === 'XH' || s === 'L'; };
+  var worked = function (s) { return s === 'P' || s === 'OD' || s === 'H' || s === 'X' || s === 'XH' || s === 'L' || s === 'LOP'; };
   var first = null, last = null;
   days.forEach(function (x) { if (worked(x.st)) { if (!first) first = x.d.date; last = x.d.date; } });
   if (!first) return null;
   days = days.filter(function (x) { return x.d.date >= first && x.d.date <= last; });
-  var t = { P: 0, OD: 0, H: 0, X: 0, A: 0, L: 0, leave: {}, bridging: 0, lateDays: 0, punched: 0, vlate: 0, early: 0, missed: 0, present: 0, missDen: 0,
+  var t = { P: 0, OD: 0, H: 0, X: 0, A: 0, L: 0, LOP: 0, leave: {}, bridging: 0, lateDays: 0, punched: 0, vlate: 0, early: 0, missed: 0, present: 0, missDen: 0,
     full: 0, shortD: 0, short1h: 0, lostM: 0, shortLate: 0, shortEarly: 0, fullMins: 0, ot: 0, odOff: 0, odOut: 0, ins: [], month: {} };
   var mon = function (m) { return t.month[m] || (t.month[m] = { work: 0, A: 0, H: 0, OD: 0, late: 0, punched: 0, ot: 0, X: 0, short: 0 }); };
   days.forEach(function (x) {
     var s = x.st, o = x.o, M = mon(x.m), a = mins(o.inTime), b = mins(o.outTime), hasOut = b >= 0;
     var past = x.d.date < today();
     if (o.ot) { t.ot += o.ot / 60; M.ot += o.ot / 60; }
-    if (s === 'P' || s === 'OD' || s === 'H' || s === 'A' || s === 'L') M.work++;
+    if (s === 'P' || s === 'OD' || s === 'H' || s === 'A' || s === 'L' || s === 'LOP') M.work++;
     if (s === 'P') t.P++; else if (s === 'OD') { t.OD++; M.OD++; } else if (s === 'H') { t.H++; M.H++; }
     else if (s === 'X') { t.X++; M.X++; if (x.d.mode === 'Site') t.odOff++; } else if (s === 'XH') { t.X += 0.5; M.X += 0.5; if (x.d.mode === 'Site') t.odOff += 0.5; }
+    else if (s === 'LOP') { t.LOP++; M.LOP = (M.LOP || 0) + 1; }
     else if (s === 'L') { t.L++; t.leave[o.code] = (t.leave[o.code] || 0) + 1; }
     else if (s === 'A') {
       t.A++; M.A++;
@@ -1544,7 +1546,7 @@ function rateEmployee(emp, months, cfg, C, pen, rb) {
     }
     if (s === 'OD' && hasOut) t.odOut++;
   });
-  t.work = t.P + t.OD + t.H + t.A + t.L;
+  t.work = t.P + t.OD + t.H + t.A + t.L + t.LOP;
   var monthsIn = monthsBetween(first.slice(0, 7), last.slice(0, 7)).length;
   // site trips: runs of OD days; weekly offs and holidays inside a run do not break it
   var trips = [], run = 0, runMonths = {};
@@ -1818,7 +1820,7 @@ function cardHtml(r, res) {
     '<div class="rc-box"><span>Overall band</span><b>' + r.band.code + '</b>' + r.band.name + '<br>Rating ' + r.stars.toFixed(1) + ' / 5</div>' +
     '<div class="rc-box"><span>Discipline score</span><b>' + Math.round(r.disc) + '</b>Band ' + r.discBand.code + ' · ' + r.discBand.name + '</div>' +
     '<div class="rc-box"><span>Extra effort</span><b>' + (r.tier || 'No tier') + '</b>' + r1(r.effortA) + ' h/mo' + (r.effortB !== null ? ' · office ' + r1(r.effortB) : '') + '<br>bonus +' + r.bonusApplied + '</div>' +
-    '<div class="rc-box"><span>Days</span><b>' + t.work + '</b>work days<br>Office ' + t.P + ' · Site ' + t.OD + ' · Half ' + t.H + '<br>Leave ' + t.L + (leave ? ' (' + esc(leave) + ')' : '') + ' · Absent ' + t.A + '</div></div>' +
+    '<div class="rc-box"><span>Days</span><b>' + t.work + '</b>work days<br>Office ' + t.P + ' · Site ' + t.OD + ' · Half ' + t.H + '<br>Leave ' + t.L + (leave ? ' (' + esc(leave) + ')' : '') + (t.LOP ? ' · Loss of pay ' + t.LOP : '') + ' · Absent ' + t.A + '</div></div>' +
     '<p class="sm" style="margin:4px 0 10px">' + (r.provisional ? 'Provisional: based on ' + r.months + ' month(s) of data. For coaching only.' : 'Full rating (' + r.months + ' months of data).') +
     (r.bonusNote ? ' ' + esc(r.bonusNote) + '.' : '') + ' Incentive at this band: ' + r.band.pay + '%.</p>' +
     '<h4>Key numbers</h4><div class="rc-keys">' + keys.map(function (k) { return '<div><b>' + esc(k[0]) + '</b><small>' + esc(k[2]) + '</small><span>' + esc(k[1]) + '</span></div>'; }).join('') + '</div>' +
@@ -1828,7 +1830,7 @@ function cardHtml(r, res) {
     '<tr><td>Effort bonus (' + (r.tier || 'no tier') + ')</td><td>' + (r.route === 'B' ? 'Office score ' + r1(r.effortB) : r1(r.effortA) + ' h/month') + '</td><td>' + bar(r.bonusApplied, 10) + '</td><td>+' + r.bonusApplied + ' / 10</td></tr>' +
     '<tr class="tot"><td>Overall rating</td><td>' + r1(r.disc) + ' + ' + r.bonusApplied + (r.disc + r.bonusApplied > 100 ? ', capped' : '') + '</td><td>' + bar(r.overall, 100) + '</td><td>' + Math.round(r.overall) + ' / 100</td></tr></tbody></table>' +
     '<h4>Monthly trend</h4><table class="rc-t c"><thead><tr><th></th>' + mk.map(function (k) { return '<th>' + shortMonth(k) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-    [['Work days', 'work'], ['Absent', 'A'], ['Half days', 'H'], ['On site (OD)', 'OD'], ['Off-days worked', 'X'], ['Short days', 'short']].map(function (row) {
+    [['Work days', 'work'], ['Absent', 'A'], ['Loss of pay', 'LOP'], ['Half days', 'H'], ['On site (OD)', 'OD'], ['Off-days worked', 'X'], ['Short days', 'short']].map(function (row) {
       return '<tr><td>' + row[0] + '</td>' + mk.map(function (k) { return '<td>' + (t.month[k][row[1]] || '·') + '</td>'; }).join('') + '</tr>'; }).join('') +
     '<tr><td>Late %</td>' + mk.map(function (k) { var x = t.month[k]; return '<td>' + (x.punched ? Math.round(x.late / x.punched * 100) + '%' : '·') + '</td>'; }).join('') + '</tr>' +
     '<tr><td>OT hours</td>' + mk.map(function (k) { return '<td>' + (Math.round(t.month[k].ot) || '·') + '</td>'; }).join('') + '</tr></tbody></table>' +
@@ -1860,21 +1862,21 @@ function ratingExcel(res) {
   var H = { b: true, border: 'thin', h: 'center', wrap: true, v: 'center' }, B = { border: 'hair' }, N = function (f) { return { border: 'hair', num: f }; };
   var T = { b: true, sz: 14 };
   var c = function (v, s) { return { v: v, s: s || B }; };
-  var head = ['Rank', 'Emp ID', 'Employee', 'Department', 'Group', 'Months', 'From', 'To', 'Working days', 'Present (office)', 'On-site (OD)', 'Half days', 'Leave', 'Unauth. absent (A)', 'Bridging absences',
+  var head = ['Rank', 'Emp ID', 'Employee', 'Department', 'Group', 'Months', 'From', 'To', 'Working days', 'Present (office)', 'On-site (OD)', 'Half days', 'Leave', 'Loss of pay (LOP)', 'Unauth. absent (A)', 'Bridging absences',
     'Sun/off-days worked', 'Late days', 'Punched days', 'Very late', 'Early exits', 'Missed punches', 'Full days measured', 'Short days', 'OT hours', 'HR penalty days', 'Avg hrs/day', 'Median in-time',
     'Absent / month', 'Half days / month', 'Late %', 'Very late %', 'Early exit %', 'Short-day %', 'Missed punch %',
     'Absence (25)', 'Half day (10)', 'Late (25)', 'Very late (10)', 'Early exit (10)', 'Full shift (10)', 'Punch (10)', 'DISCIPLINE SCORE (100)', 'Discipline band',
     'Effort hrs / month (Route A)', 'Office score (Route B)', 'Effort tier', 'Effort bonus', 'OVERALL RATING (100)', 'Overall rating (1–5)', 'Overall band', 'Incentive %', 'Strengths', 'Concerns'];
   var row = function (r) {
     var t = r.t, m = r.m, n = rateNotes(r);
-    return [r.rank, r.emp.empId, r.emp.name, r.emp.dept || '', r.group, r.months, dd(r.first), dd(r.last), t.work, t.P, t.OD, t.H, t.L, t.A, t.bridging, t.X, t.lateDays, t.punched, t.vlate, t.early, r2(t.missed), t.full, t.shortD,
+    return [r.rank, r.emp.empId, r.emp.name, r.emp.dept || '', r.group, r.months, dd(r.first), dd(r.last), t.work, t.P, t.OD, t.H, t.L, t.LOP, t.A, t.bridging, t.X, t.lateDays, t.punched, t.vlate, t.early, r2(t.missed), t.full, t.shortD,
       r1(t.ot), r.penalty, r2(r.avgHours), r.median >= 0 ? hm(r.median) : '', r2(m.abs), r2(m.half)].map(function (v) { return c(v); })
       .concat([m.late, m.vlate, m.early, m.short, m.miss].map(function (v) { return c(v, N('0.0%')); }))
       .concat(RATE_PARAMS.map(function (p) { return c(r2(r.pts[p.k]), N('0.00')); }))
       .concat([c(Math.round(r.disc), st(B, { b: true })), c(r.discBand.code + ' – ' + r.discBand.name), c(r1(r.effortA)), c(r.effortB === null ? '' : r1(r.effortB)), c(r.tier || '–'), c(r.bonusApplied),
         c(Math.round(r.overall), st(B, { b: true })), c(r.stars), c(r.band.code + ' – ' + r.band.name), c(r.band.pay / 100, N('0%')), c(n.s.join('; ')), c(n.c.join('; '))]);
   };
-  var widths = [5, 8, 22, 14, 13, 7, 10, 10].concat(head.slice(8, 51).map(function () { return 9; })).concat([50, 50]);
+  var widths = [5, 8, 22, 14, 13, 7, 10, 10].concat(head.slice(8, 52).map(function () { return 9; })).concat([50, 50]);
   var board = function (title, group) {
     return [[c(title, T)], [c((S.company || '') + ' · ' + periodName(res.from, res.to) + ' · Policy KEM-HR-POL-001 v1.2 · generated ' + dd(localToday()))], [], head.map(function (h) { return c(h, H); })].concat(group.map(row));
   };
@@ -1912,7 +1914,7 @@ function ratingExcel(res) {
     'Effort hours per month (Route A) = (OT hours + 9 × Sundays/off-days worked + 2 × site (OD) days) ÷ months in the employee\'s window. OT follows the register rules (time above ' + (rules().basicHours || 9) + ' h when it is at least ' + rules().otMinHours + ' h).',
     'Employment window: days before the first attended or leave day and after the last one in the period are ignored.',
     'Groups: Established = started before the last 3 months of the period (or Join date before the period). Recent joinees = started in the last 3 months: provisional, coaching only. Leavers = no attendance in the last month: not rated.',
-    'Working days = present + site (OD) + half days + approved leave + absent. Loss-of-pay leave counts as unauthorised absence (A). Present days = office days + Sundays/off-days worked (half off-days count 0.5).',
+    'Working days = present + site (OD) + half days + approved leave + loss of pay + absent. Loss-of-pay (LOP) leave is its own category: it is a working day but not unauthorised absence, so it is not penalised. Present days = office days + Sundays/off-days worked (half off-days count 0.5).',
     'Missed punch = present day with no check-out, or a punch-in at or after ' + cfg.missedInAfter + '. ' + (cfg.odLate ? 'Site (OD) days count too: their app check-in time is the site reporting time, so after the late time it is a late arrival.' : 'Site (OD) days are not checked.'),
     'Excluded: ' + (res.excluded.map(function (x) { return x.emp.name + ' (' + x.why + ')'; }).join(', ') || 'none') + '. Leavers: ' + (res.leavers.map(function (r) { return r.emp.name; }).join(', ') || 'none') + '.',
     'Office effort scores (Route B), open warnings, shift exceptions and HR penalty days are entered in the admin app on this PC. Penalty days are shown for reference only and are not scored.'

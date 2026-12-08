@@ -239,7 +239,7 @@ function showApp() {
   $('login').className = 'hide'; $('app').className = '';
   $('hCompany').textContent = S.company || 'Attendance';
   $('hUser').textContent = S.user.name + ' · ' + S.user.empId;
-  drawNav(); go('home');
+  drawNav(); go(homeTab());
 }
 function logout() { M.data = null; lastReport = null; S.token = ''; S.user = null; setPref('session', ''); closeModal(); showLogin(); }
 $('lgBtn').onclick = function () {
@@ -277,10 +277,16 @@ var ICONS = {
 };
 /* Admins and the Director get the Admin tab (the Director has full admin access). */
 function isAdm() { return !!(S.user && (S.user.role === 'admin' || S.user.role === 'director')); }
+/* The Director does not mark attendance or apply for leave: only Approvals and Admin. */
+function homeTab() { return S.user && S.user.role === 'director' ? 'approve' : 'home'; }
 function drawNav() {
+  if (S.user.role === 'director') return drawTabs([['approve', 'Approvals'], ['admin', 'Admin']]);
   var tabs = [['home', 'Home'], ['history', 'History'], ['leave', 'Leave'], ['holidays', 'Holidays']];
   if (isAdm()) tabs.push(['admin', 'Admin']);
   else if (S.user.canApprove) tabs.push(['approve', 'Approvals']);
+  drawTabs(tabs);
+}
+function drawTabs(tabs) {
   $('nav').innerHTML = tabs.map(function (t) {
     return '<button data-tab="' + t[0] + '"><svg viewBox="0 0 24 24">' + ICONS[t[0]] + '</svg>' + t[1] + '</button>';
   }).join('');
@@ -297,7 +303,7 @@ function closeModal() { $('modal').className = 'hide'; $('sheet').innerHTML = ''
 $('modal').onclick = function (e) { if (e.target === $('modal')) closeModal(); };
 window.onBack = function () {
   if ($('modal').className !== 'hide') { closeModal(); return true; }
-  if (S.user && S.tab !== 'home') { go('home'); return true; }
+  if (S.user && S.tab !== homeTab()) { go(homeTab()); return true; }
   return false;
 };
 
@@ -307,7 +313,7 @@ function syncUser(u) {
   if (!u || !S.user || u.empId !== S.user.empId) return;
   var before = S.user.role + '|' + !!S.user.canApprove;
   for (var k in u) S.user[k] = u[k];
-  if (S.user.role + '|' + !!S.user.canApprove !== before) { setPref('session', JSON.stringify({ token: S.token, user: S.user, company: S.company })); drawNav(); Array.prototype.forEach.call($('nav').children, function (b) { b.className = b.getAttribute('data-tab') === S.tab ? 'on' : ''; }); }
+  if (S.user.role + '|' + !!S.user.canApprove !== before) { setPref('session', JSON.stringify({ token: S.token, user: S.user, company: S.company })); drawNav(); if (!$('nav').querySelector('[data-tab="' + S.tab + '"]')) go(homeTab()); else Array.prototype.forEach.call($('nav').children, function (b) { b.className = b.getAttribute('data-tab') === S.tab ? 'on' : ''; }); }
 }
 function loadHome() { api('home').then(function (d) { S.home = d; syncUser(d.user); S.company = d.company; $('hCompany').textContent = d.company; if (S.tab === 'home') drawHome(); }, fail); }
 function drawHome() {

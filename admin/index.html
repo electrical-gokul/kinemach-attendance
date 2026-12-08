@@ -547,7 +547,11 @@ var VIEWS = [
 /** HODs and the Director (when not admins) only get the leave approvals page. */
 var LIMITED_VIEWS = [['Leave', [['approvals', 'Leave approvals']]]];
 function limited() { return !!(S.user && S.user.role !== 'admin' && S.user.role !== 'director'); }
-function views() { return limited() ? LIMITED_VIEWS : VIEWS; }
+function views() {
+  if (limited()) return LIMITED_VIEWS;
+  if (S.user && S.user.role === 'director') return VIEWS.map(function (g) { return g[0] === 'Leave' ? [g[0], [['approvals', 'Sent to me (Director)']].concat(g[1])] : g; });
+  return VIEWS;
+}
 function titleOf(v) { var t = ''; views().forEach(function (g) { g[1].forEach(function (x) { if (x[0] === v) t = x[1]; }); }); return t; }
 function drawNav() {
   var pend = S.pending ? '<span class="badge">' + S.pending + '</span>' : '';
@@ -567,7 +571,7 @@ function startApp() {
   $('sbUser').textContent = S.user.name + ' (' + S.user.empId + ')';
   document.title = (S.company ? S.company + ' - ' : '') + 'Attendance Admin';
   $('openSheet').classList.toggle('hide', limited());
-  if (limited()) S.view = 'approvals'; else if (S.view === 'approvals') S.view = 'leaves';
+  if (limited()) S.view = 'approvals'; else if (S.view === 'approvals' && S.user.role !== 'director') S.view = 'leaves';
   loadData().then(function () { go(S.view); }).catch(function (e) { $('view').innerHTML = '<div class="note">' + esc(e.message) + '</div>'; });
 }
 /** Older scripts have no adminData: build what we can from adminToday and holidays. */

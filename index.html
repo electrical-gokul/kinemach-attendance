@@ -272,11 +272,13 @@ var ICONS = {
   history: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   leave: '<path d="M4 20l16-8L4 4l3 8z"/><path d="M7 12h6"/>',
   holidays: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  approve: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/>',
   admin: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><path d="M17 4a3.5 3.5 0 010 7M19 14c2 1 3 3 3 6"/>'
 };
 function drawNav() {
   var tabs = [['home', 'Home'], ['history', 'History'], ['leave', 'Leave'], ['holidays', 'Holidays']];
   if (S.user.role === 'admin') tabs.push(['admin', 'Admin']);
+  else if (S.user.canApprove) tabs.push(['approve', 'Approvals']);
   $('nav').innerHTML = tabs.map(function (t) {
     return '<button data-tab="' + t[0] + '"><svg viewBox="0 0 24 24">' + ICONS[t[0]] + '</svg>' + t[1] + '</button>';
   }).join('');
@@ -286,7 +288,7 @@ function go(tab) {
   S.tab = tab;
   Array.prototype.forEach.call($('nav').children, function (b) { b.className = b.getAttribute('data-tab') === tab ? 'on' : ''; });
   $('main').innerHTML = ''; $('main').scrollTop = 0;
-  ({ home: loadHome, history: loadHistory, leave: loadLeave, holidays: loadHolidays, admin: loadAdmin })[tab]();
+  ({ home: loadHome, history: loadHistory, leave: loadLeave, holidays: loadHolidays, admin: loadAdmin, approve: loadApprovals })[tab]();
 }
 function openModal(html) { $('sheet').innerHTML = html; $('modal').className = ''; }
 function closeModal() { $('modal').className = 'hide'; $('sheet').innerHTML = ''; }
@@ -298,7 +300,14 @@ window.onBack = function () {
 };
 
 /* ---------- home ---------- */
-function loadHome() { api('home').then(function (d) { S.home = d; S.company = d.company; $('hCompany').textContent = d.company; if (S.tab === 'home') drawHome(); }, fail); }
+/* The server's copy of the user also says whether this person is an HOD; redraw the tabs when that changes. */
+function syncUser(u) {
+  if (!u || !S.user || u.empId !== S.user.empId) return;
+  var before = S.user.role + '|' + !!S.user.canApprove;
+  for (var k in u) S.user[k] = u[k];
+  if (S.user.role + '|' + !!S.user.canApprove !== before) { setPref('session', JSON.stringify({ token: S.token, user: S.user, company: S.company })); drawNav(); Array.prototype.forEach.call($('nav').children, function (b) { b.className = b.getAttribute('data-tab') === S.tab ? 'on' : ''; }); }
+}
+function loadHome() { api('home').then(function (d) { S.home = d; syncUser(d.user); S.company = d.company; $('hCompany').textContent = d.company; if (S.tab === 'home') drawHome(); }, fail); }
 function drawHome() {
   var h = S.home, r = h.record, html = '';
   html += '<div class="card"><div class="row"><div class="grow"><div class="mut sm">' + esc(h.day) + '</div><div class="big">' + niceDate(h.date) + '</div></div>' +
@@ -332,6 +341,7 @@ function drawHome() {
   }
   html += '</div>';
 
+  if (S.user.role !== 'admin' && h.approvals) html += '<div class="card row" id="apprCard"><div class="grow"><b>' + h.approvals + ' leave request(s)</b><div class="mut sm">waiting for your decision' + (h.approvalsForMe && h.approvalsForMe < h.approvals ? ' (' + h.approvalsForMe + ' sent to you)' : '') + '</div></div><span class="tag warn">Review</span></div>';
   if (S.user.role === 'admin' && h.pendingLeaves) html += '<div class="card row" id="pendCard"><div class="grow"><b>' + h.pendingLeaves + ' leave request(s)</b><div class="mut sm">waiting for your approval</div></div><span class="tag warn">Review</span></div>';
 
   html += '<div class="card"><h3>Leave balance ' + h.date.slice(0, 4) + '</h3>' + balanceHtml(h.balance) + '</div>';
@@ -353,6 +363,7 @@ function drawHome() {
   if ($('coBtn')) $('coBtn').onclick = function () { mark('checkOut', {}); };
   if ($('coOld')) $('coOld').onclick = function () { mark('checkOut', {}); };
   if ($('pendCard')) $('pendCard').onclick = function () { S.adminTab = 'approvals'; go('admin'); };
+  if ($('apprCard')) $('apprCard').onclick = function () { go('approve'); };
 }
 function mark(action, data) {
   busy(true, 'Getting your location…');
@@ -399,6 +410,8 @@ function loadLeave() {
     html += '<div class="card"><h3>My requests</h3>' + (d.requests.length ? '<div class="list">' + d.requests.map(function (r) {
       return '<div><div class="row"><div class="grow"><b>' + esc(r.type) + '</b> · ' + esc(r.days) + ' day(s)</div>' + tagFor(r.status) + '</div>' +
         '<div class="mut sm">' + shortDate(r.from) + (r.to !== r.from ? ' – ' + shortDate(r.to) : '') + ' · ' + esc(r.reason) + '</div>' +
+        (r.status === 'Pending' && r.sentTo ? '<div class="mut sm">Sent to ' + esc(r.sentTo) + '</div>' : '') +
+        (r.status !== 'Pending' && r.decidedBy ? '<div class="mut sm">' + esc(r.status) + ' by ' + esc(r.decidedBy) + '</div>' : '') +
         (r.status === 'Pending' ? '<button class="btn small ghost" data-cancel="' + esc(r.id) + '" style="margin-top:8px">Cancel request</button>' : '') + '</div>';
     }).join('') + '</div>' : '<div class="empty">No leave requests yet</div>') + '</div>';
     $('main').innerHTML = html;
@@ -477,14 +490,47 @@ function adminToday(date) {
     });
   }, fail);
 }
+/* ---------- leave approvals for HODs and the Director ---------- */
+var AP = { show: 'mine' };
+function leaveItem(r, act) {
+  var who = [r.designation, r.dept].filter(function (x) { return x; }).map(esc).join(' · ');
+  var bal = r.balance && r.balance.remaining !== null && r.balance.remaining !== undefined ? ' · ' + r.balance.remaining + ' left' + (r.balance.pending ? ' (' + r.balance.pending + ' pending)' : '') : '';
+  return '<div><div class="row"><div class="grow"><b>' + esc(r.name) + '</b> <span class="mut sm">' + esc(r.empId) + '</span>' + (who ? '<div class="mut sm">' + who + '</div>' : '') + '</div>' + (act ? '' : tagFor(r.status)) + '</div>' +
+    '<div class="sm">' + esc(r.type) + ' · ' + esc(r.days) + ' day(s) · ' + shortDate(r.from) + (r.to !== r.from ? ' – ' + shortDate(r.to) : '') + bal + '</div>' +
+    '<div class="mut sm">' + esc(r.reason) + '</div>' +
+    (act && r.sentTo ? '<div class="mut sm">Sent to ' + esc(r.sentTo) + '</div>' : '') +
+    (!act && r.decidedBy ? '<div class="mut sm">' + esc(r.status) + ' by ' + esc(r.decidedBy) + (r.decidedOn ? ' · ' + esc(r.decidedOn) : '') + '</div>' : '') +
+    (act ? '<div class="row" style="margin-top:8px"><button class="btn small" data-dec="Approved" data-id="' + esc(r.id) + '">Approve</button><button class="btn small red" data-dec="Rejected" data-id="' + esc(r.id) + '">Reject</button></div>' : '') + '</div>';
+}
+function loadApprovals() {
+  api('approvals').then(function (d) {
+    if (S.tab !== 'approve') return;
+    var all = d.scope === 'all', mine = d.pending.filter(function (r) { return r.forMe; });
+    var list = all && AP.show === 'mine' ? mine : d.pending;
+    var html = '<div class="card"><h3>Leave approvals</h3><div class="mut sm">' +
+      (all ? 'As Director you can decide any request. Requests from HODs, and from departments without an HOD, come to you.' : 'Requests from ' + esc(d.hodOf.join(', ')) + ' come to you as HOD.') + '</div>' +
+      (all ? '<div class="chips"><button data-s="mine" class="' + (AP.show === 'mine' ? 'on' : '') + '">Sent to me (' + mine.length + ')</button><button data-s="all" class="' + (AP.show === 'all' ? 'on' : '') + '">All pending (' + d.pending.length + ')</button></div>' : '') + '</div>';
+    html += '<div class="card"><h3>Pending (' + list.length + ')</h3>' + (list.length ? '<div class="list">' + list.map(function (r) { return leaveItem(r, true); }).join('') + '</div>' : '<div class="empty">Nothing waiting for your decision</div>') + '</div>';
+    if (d.recent.length) html += '<div class="card"><h3>Recently decided</h3><div class="list">' + d.recent.map(function (r) { return leaveItem(r, false); }).join('') + '</div></div>';
+    $('main').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-s]'), function (b) { b.onclick = function () { AP.show = b.getAttribute('data-s'); loadApprovals(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-dec]'), function (b) {
+      b.onclick = function () { decideConfirm(b.getAttribute('data-id'), b.getAttribute('data-dec'), list, loadApprovals); };
+    });
+  }, fail);
+}
+function decideConfirm(id, decision, list, after) {
+  var r = list.filter(function (x) { return x.id === id; })[0] || {};
+  openModal('<h2>' + (decision === 'Approved' ? 'Approve' : 'Reject') + ' leave?</h2><div class="card">' + leaveItem(r, false).replace(tagFor(r.status), '') +
+    '<button class="btn' + (decision === 'Approved' ? '' : ' red') + '" id="decOk" style="margin-top:14px">' + (decision === 'Approved' ? 'Approve' : 'Reject') + '</button><button class="btn ghost" id="decNo">Back</button></div>');
+  $('decNo').onclick = closeModal;
+  $('decOk').onclick = function () { api('decideLeave', { id: id, decision: decision }).then(function (x) { closeModal(); toast(x.message); after(); }, fail); };
+}
 function adminApprovals() {
   api('adminLeaves').then(function (d) {
     var body = $('adminBody'); if (!body) return;
     var item = function (r, act) {
-      return '<div><div class="row"><div class="grow"><b>' + esc(r.name) + '</b> <span class="mut sm">' + esc(r.empId) + '</span></div>' + (act ? '' : tagFor(r.status)) + '</div>' +
-        '<div class="sm">' + esc(r.type) + ' · ' + esc(r.days) + ' day(s) · ' + shortDate(r.from) + (r.to !== r.from ? ' – ' + shortDate(r.to) : '') + '</div>' +
-        '<div class="mut sm">' + esc(r.reason) + '</div>' +
-        (act ? '<div class="row" style="margin-top:8px"><button class="btn small" data-dec="Approved" data-id="' + esc(r.id) + '">Approve</button><button class="btn small red" data-dec="Rejected" data-id="' + esc(r.id) + '">Reject</button></div>' : '') + '</div>';
+      return leaveItem(r, act);
     };
     body.innerHTML = '<div class="card"><h3>Pending (' + d.pending.length + ')</h3>' + (d.pending.length ? '<div class="list">' + d.pending.map(function (r) { return item(r, true); }).join('') + '</div>' : '<div class="empty">Nothing waiting for approval</div>') + '</div>' +
       (d.recent.length ? '<div class="card"><h3>Recently decided</h3><div class="list">' + d.recent.map(function (r) { return item(r, false); }).join('') + '</div></div>' : '');
@@ -525,7 +571,7 @@ function manageDo(action, data) {
   api(action, data).then(function (x) { closeModal(); toast(x.message); adminManage(true); }, fail);
 }
 function drawManage() {
-  var d = M.data, body = $('adminBody'), tabs = ['Employees', 'Locations', 'Holidays', 'Leave types', 'Settings'], html = '';
+  var d = M.data, body = $('adminBody'), tabs = ['Employees', 'Departments', 'Locations', 'Holidays', 'Leave types', 'Settings'], html = '';
   html += '<div class="chips" style="margin-top:0">' + tabs.map(function (t) { return '<button class="' + (t === M.tab ? 'on' : '') + '">' + t + '</button>'; }).join('') + '</div>';
   var list = function (title, items, addLabel) {
     return '<div class="card"><h3>' + title + '</h3>' + (items.length ? '<div class="list">' + items.join('') + '</div>' : '<div class="empty">Nothing added yet</div>') +
@@ -533,9 +579,14 @@ function drawManage() {
   };
   if (M.tab === 'Employees') {
     html += list('Employees (' + d.employees.length + ')', d.employees.map(function (e, i) {
-      return '<div class="row tap" data-i="' + i + '"><div class="grow"><b>' + esc(e.name) + '</b> <span class="mut sm">' + esc(e.empId) + '</span><div class="mut sm">' + esc(e.dept || 'No department') + (e.phoneLocked ? ' · phone registered' : '') + '</div></div>' +
-        (e.active ? (e.role === 'admin' ? '<span class="tag info">Admin</span>' : '<span class="tag">Employee</span>') : '<span class="tag bad">Inactive</span>') + '</div>';
+      return '<div class="row tap" data-i="' + i + '"><div class="grow"><b>' + esc(e.name) + '</b> <span class="mut sm">' + esc(e.empId) + '</span><div class="mut sm">' + [e.designation, e.dept || 'No department'].filter(function (x) { return x; }).map(esc).join(' · ') + (e.phoneLocked ? ' · phone registered' : '') + '</div></div>' +
+        (e.hodOf && e.hodOf.length ? '<span class="tag ok">HOD</span> ' : '') +
+        (e.active ? (e.role === 'admin' ? '<span class="tag info">Admin</span>' : e.role === 'director' ? '<span class="tag info">Director</span>' : '<span class="tag">Employee</span>') : '<span class="tag bad">Inactive</span>') + '</div>';
     }), 'Add employee');
+  } else if (M.tab === 'Departments') {
+    html += list('Departments (' + (d.departments || []).length + ')', (d.departments || []).map(function (x, i) {
+      return '<div class="row tap" data-i="' + i + '"><div class="grow"><b>' + esc(x.name) + '</b><div class="mut sm">' + x.count + ' employee(s) · HOD: ' + (x.hodName ? esc(x.hodName) : 'not set') + '</div></div>' + (x.hodName ? '' : '<span class="tag warn">No HOD</span>') + '</div>';
+    }), 'Add department');
   } else if (M.tab === 'Locations') {
     html += list('Locations', d.locations.map(function (l, i) {
       return '<div class="row tap" data-i="' + i + '"><div class="grow"><b>' + esc(l.name) + '</b><div class="mut sm">' + l.lat.toFixed(5) + ', ' + l.lng.toFixed(5) + ' · within ' + l.radius + ' m</div></div><span class="tag ' + (l.type === 'Site' ? 'warn' : 'ok') + '">' + l.type + '</span></div>';
@@ -567,8 +618,8 @@ function drawManage() {
   }
   body.innerHTML = html;
   Array.prototype.forEach.call(body.querySelectorAll('.chips button'), function (b) { b.onclick = function () { M.tab = b.textContent; drawManage(); }; });
-  var form = { Employees: empForm, Locations: locForm, Holidays: holForm, 'Leave types': typeForm }[M.tab];
-  var items = { Employees: d.employees, Locations: d.locations, Holidays: d.holidays, 'Leave types': d.leaveTypes }[M.tab];
+  var form = { Employees: empForm, Departments: deptForm, Locations: locForm, Holidays: holForm, 'Leave types': typeForm }[M.tab];
+  var items = { Employees: d.employees, Departments: d.departments || [], Locations: d.locations, Holidays: d.holidays, 'Leave types': d.leaveTypes }[M.tab];
   if ($('addBtn')) $('addBtn').onclick = function () { form(null); };
   Array.prototype.forEach.call(body.querySelectorAll('[data-i]'), function (el) { el.onclick = function () { form(items[+el.getAttribute('data-i')]); }; });
   if ($('balBtn')) $('balBtn').onclick = function () { if ($('balEmp').value) balForm($('balEmp').value); };
@@ -579,17 +630,41 @@ function drawManage() {
   };
 }
 function empForm(e) {
-  var isNew = !e; e = e || { empId: '', name: '', dept: '', role: 'employee', active: true, join: '' };
+  var isNew = !e; e = e || { empId: '', name: '', dept: '', role: 'employee', active: true, join: '', designation: '', hodOf: [] };
+  var depts = (M.data && M.data.departments) || [];
+  var isHod = !!(e.dept && (e.hodOf || []).some(function (x) { return x.toLowerCase() === e.dept.toLowerCase(); }));
   openModal('<h2>' + (isNew ? 'Add employee' : 'Edit employee') + '</h2><div class="card"><label style="margin-top:0">Employee ID</label><input id="eId" maxlength="20" value="' + esc(e.empId) + '"' + (isNew ? '' : ' disabled') + '>' +
     '<label>Name</label><input id="eName" maxlength="80" value="' + esc(e.name) + '"><label>' + (isNew ? 'PIN (4 to 8 digits)' : 'New PIN (leave empty to keep the current one)') + '</label><input id="ePin" inputmode="numeric" maxlength="8">' +
-    '<label>Role</label><select id="eRole"><option value="employee">Employee</option><option value="admin"' + (e.role === 'admin' ? ' selected' : '') + '>Admin</option></select>' +
-    '<label>Department</label><input id="eDept" maxlength="40" value="' + esc(e.dept) + '"><label>Join date (optional)</label><input type="date" id="eJoin" value="' + esc(e.join) + '">' +
+    '<label>Designation</label><input id="eDesig" maxlength="60" value="' + esc(e.designation || '') + '" placeholder="e.g. Service Engineer">' +
+    '<label>Role</label><select id="eRole"><option value="employee">Employee</option><option value="admin"' + (e.role === 'admin' ? ' selected' : '') + '>Admin</option><option value="director"' + (e.role === 'director' ? ' selected' : '') + '>Director (decides any leave)</option></select>' +
+    '<label>Department</label><input id="eDept" maxlength="40" list="eDeptList" value="' + esc(e.dept) + '"><datalist id="eDeptList">' + depts.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist>' +
+    '<label class="chk"><input type="checkbox" id="eHod"' + (isHod ? ' checked' : '') + '>HOD of this department (leave requests from the department go to this person)</label>' +
+    '<div class="mut sm" id="eHodNote"></div><label>Join date (optional)</label><input type="date" id="eJoin" value="' + esc(e.join) + '">' +
     '<label class="chk"><input type="checkbox" id="eAct"' + (e.active ? ' checked' : '') + '>Active (can sign in)</label><button class="btn" id="eSave">Save</button>' +
     (!isNew && e.phoneLocked ? '<button class="btn ghost" id="eDev">Allow sign-in on a new phone</button>' : '') + '</div>');
   $('eSave').onclick = function () {
-    manageDo('saveEmployee', { isNew: isNew, empId: $('eId').value.trim(), name: $('eName').value.trim(), pin: $('ePin').value.trim(), role: $('eRole').value, dept: $('eDept').value.trim(), join: $('eJoin').value, active: $('eAct').checked });
+    manageDo('saveEmployee', { isNew: isNew, empId: $('eId').value.trim(), name: $('eName').value.trim(), pin: $('ePin').value.trim(), role: $('eRole').value, dept: $('eDept').value.trim(), join: $('eJoin').value, active: $('eAct').checked,
+      designation: $('eDesig').value.trim(), isHod: $('eHod').checked });
   };
+  var hodNote = function () {
+    var k = $('eDept').value.trim().toLowerCase(), dd = depts.filter(function (x) { return x.name.toLowerCase() === k; })[0];
+    $('eHodNote').textContent = dd && dd.hod && dd.hod.toLowerCase() !== String(e.empId).toLowerCase() && $('eHod').checked ? 'This replaces ' + (dd.hodName || dd.hod) + ' as HOD of ' + dd.name + '.' : '';
+  };
+  $('eDept').oninput = hodNote; $('eHod').onchange = hodNote;
   if ($('eDev')) $('eDev').onclick = function () { manageDo('resetDevice', { empId: e.empId }); };
+}
+function deptForm(x) {
+  var isNew = !x; x = x || { name: '', hod: '', count: 0 };
+  var act = M.data.employees.filter(function (e) { return e.active; });
+  openModal('<h2>' + (isNew ? 'Add department' : 'Edit department') + '</h2><div class="card"><label style="margin-top:0">Department name</label><input id="dName" maxlength="40" value="' + esc(x.name) + '">' +
+    '<label>HOD (leave requests from this department go to this person)</label><select id="dHod"><option value="">No HOD (requests go to the Director)</option>' + act.map(function (e) {
+      return '<option value="' + esc(e.empId) + '"' + (x.hod && e.empId.toLowerCase() === x.hod.toLowerCase() ? ' selected' : '') + '>' + esc(e.name) + ' (' + esc(e.empId) + (e.dept ? ', ' + esc(e.dept) : '') + ')</option>';
+    }).join('') + '</select>' +
+    (isNew ? '' : '<div class="mut sm" style="margin-top:6px">Renaming also moves its ' + x.count + ' employee(s) to the new name.</div>') +
+    '<button class="btn" id="dSave">Save</button>' +
+    (isNew ? '' : '<button class="btn ghost" id="dDel" style="color:var(--bad);border-color:var(--bad)">Delete department</button>') + '</div>');
+  $('dSave').onclick = function () { manageDo('saveDepartment', { oldName: isNew ? '' : x.name, name: $('dName').value.trim(), hod: $('dHod').value }); };
+  if (!isNew) armDelete($('dDel'), function () { manageDo('deleteDepartment', { name: x.name }); });
 }
 function locForm(l) {
   var isNew = !l; l = l || { name: '', type: 'Office', lat: '', lng: '', radius: 150 };

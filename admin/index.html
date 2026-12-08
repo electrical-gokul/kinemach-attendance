@@ -523,7 +523,7 @@ $('lgForm').onsubmit = function (ev) {
   S.url = url; S.token = '';
   $('lgBtn').disabled = true;
   api('login', { empId: id, pin: pin }).then(function (d) {
-    if (d.user.role !== 'admin') throw new Error('This PC software is for admins only. ' + d.user.name + ' is not an admin.');
+    if (d.user.role !== 'admin' && !d.user.canApprove) throw new Error('This software is for admins, HODs and the Director only. ' + d.user.name + ' is none of these.');
     S.token = d.token; S.user = d.user; S.company = d.company;
     store.set('url', url); store.set('token', d.token); store.set('user', JSON.stringify(d.user)); store.set('company', d.company || '');
     $('lgPin').value = '';
@@ -542,14 +542,18 @@ var VIEWS = [
   ['Daily', [['today', 'Today / any date'], ['register', 'Monthly register'], ['records', 'Attendance log'], ['biometric', 'Biometric sync']]],
   ['Leave', [['leaves', 'Leave requests'], ['balances', 'Leave balances']]],
   ['Reports', [['report', 'Monthly report'], ['rating', 'Attendance rating']]],
-  ['Manage', [['employees', 'Employees'], ['locations', 'Locations'], ['holidays', 'Holidays'], ['leavetypes', 'Leave types'], ['settings', 'Settings']]]
+  ['Manage', [['employees', 'Employees'], ['departments', 'Departments'], ['locations', 'Locations'], ['holidays', 'Holidays'], ['leavetypes', 'Leave types'], ['settings', 'Settings']]]
 ];
-function titleOf(v) { var t = ''; VIEWS.forEach(function (g) { g[1].forEach(function (x) { if (x[0] === v) t = x[1]; }); }); return t; }
+/** HODs and the Director (when not admins) only get the leave approvals page. */
+var LIMITED_VIEWS = [['Leave', [['approvals', 'Leave approvals']]]];
+function limited() { return !!(S.user && S.user.role !== 'admin'); }
+function views() { return limited() ? LIMITED_VIEWS : VIEWS; }
+function titleOf(v) { var t = ''; views().forEach(function (g) { g[1].forEach(function (x) { if (x[0] === v) t = x[1]; }); }); return t; }
 function drawNav() {
   var pend = S.pending ? '<span class="badge">' + S.pending + '</span>' : '';
-  $('nav').innerHTML = VIEWS.map(function (g) {
+  $('nav').innerHTML = views().map(function (g) {
     return '<div class="grp">' + g[0] + '</div>' + g[1].map(function (x) {
-      return '<button data-v="' + x[0] + '" class="' + (S.view === x[0] ? 'on' : '') + '">' + esc(x[1]) + (x[0] === 'leaves' ? pend : '') + '</button>';
+      return '<button data-v="' + x[0] + '" class="' + (S.view === x[0] ? 'on' : '') + '">' + esc(x[1]) + (x[0] === 'leaves' || x[0] === 'approvals' ? pend : '') + '</button>';
     }).join('');
   }).join('');
 }
@@ -562,6 +566,8 @@ function startApp() {
   $('sbCompany').textContent = S.company || 'Attendance'; $('lgCompany').textContent = S.company || '';
   $('sbUser').textContent = S.user.name + ' (' + S.user.empId + ')';
   document.title = (S.company ? S.company + ' - ' : '') + 'Attendance Admin';
+  $('openSheet').classList.toggle('hide', limited());
+  if (limited()) S.view = 'approvals'; else if (S.view === 'approvals') S.view = 'leaves';
   loadData().then(function () { go(S.view); }).catch(function (e) { $('view').innerHTML = '<div class="note">' + esc(e.message) + '</div>'; });
 }
 /** Older scripts have no adminData: build what we can from adminToday and holidays. */
@@ -575,6 +581,10 @@ function oldData() {
   });
 }
 function loadData() {
+  if (limited()) {
+    S.data = { employees: [], locations: [], holidays: [], leaveTypes: [], settings: {} };
+    return api('approvals').then(function (r) { S.pending = r.pending.length; drawNav(); return S.data; }, function () { drawNav(); return S.data; });
+  }
   var data = api('adminData').catch(function (e) { if (isOld(e)) return oldData(); throw e; });
   return Promise.all([data, api('adminLeaves').catch(function () { return null; })]).then(function (r) {
     S.data = r[0]; S.sheetUrl = r[0].sheetUrl || S.sheetUrl;
@@ -595,7 +605,7 @@ function go(v) {
   var f = RENDER[v]; Promise.resolve().then(f).then(oldBanner).catch(function (e) { $('view').innerHTML = '<div class="note">' + esc(e.message) + '</div>'; });
 }
 function reload(full) {
-  var p = full || ['employees', 'locations', 'holidays', 'leavetypes', 'settings', 'leaves'].indexOf(S.view) >= 0 ? loadData() : Promise.resolve();
+  var p = full || ['employees', 'departments', 'locations', 'holidays', 'leavetypes', 'settings', 'leaves'].indexOf(S.view) >= 0 ? loadData() : Promise.resolve();
   return p.then(function () { return RENDER[S.view](true); }).then(oldBanner).catch(function (e) { toast(e.message, true); });
 }
 function activeEmps() { return (S.data.employees || []).filter(function (e) { return e.active; }); }
@@ -1164,13 +1174,14 @@ function drawLeaves(r) {
       return [
         { h: 'Emp ID', v: function (x) { return x.empId; } },
         { h: 'Name', v: function (x) { return x.name; }, html: function (x) { return '<a href="#" data-emp="' + esc(x.empId) + '">' + esc(x.name) + '</a>'; } },
+        { h: 'Department', v: function (x) { return x.dept || ''; } },
         { h: 'Type', v: function (x) { return x.type; } },
         { h: 'From', v: function (x) { return x.from; }, html: function (x) { return dd(x.from); } },
         { h: 'To', v: function (x) { return x.to; }, html: function (x) { return dd(x.to); } },
         { h: 'Days', v: function (x) { return parseFloat(x.days) || 0; }, html: function (x) { return esc(x.days); }, cls: 'r' },
         { h: 'Reason', v: function (x) { return x.reason; } },
         { h: 'Applied on', v: function (x) { return x.appliedOn; } }
-      ].concat(pending ? [{ h: '', cls: 'act', html: function (x) { return '<button class="btn sm ghost" data-bal="' + esc(x.empId) + '">Balance</button><button class="btn green sm" data-ok="' + esc(x.id) + '">Approve</button><button class="btn red sm" data-no="' + esc(x.id) + '">Reject</button>'; } }]
+      ].concat(pending ? [{ h: 'Sent to', v: function (x) { return x.sentTo || ''; } }] : []).concat(pending ? [{ h: '', cls: 'act', html: function (x) { return '<button class="btn sm ghost" data-bal="' + esc(x.empId) + '">Balance</button><button class="btn green sm" data-ok="' + esc(x.id) + '">Approve</button><button class="btn red sm" data-no="' + esc(x.id) + '">Reject</button>'; } }]
         : [{ h: 'Status', v: function (x) { return x.status; }, html: function (x) { return statusTag(x.status); } }, { h: 'Decided by', v: function (x) { return x.decidedBy || ''; } }]);
     };
     $('view').innerHTML = '<div class="card"><h3>Waiting for approval (' + r.pending.length + ')</h3>' + table('lvP', cols(true), r.pending, 'No pending requests') + '</div>' +
@@ -1181,8 +1192,8 @@ function drawLeaves(r) {
     $('lvS').onchange = function () { UI.leaveStatus = this.value; drawLeaves(r); };
     $('lvAdd').onclick = function () { modal('Adding leave', '<p>Employees apply for leave from the phone app, and you approve it here. To record leave for someone without the app, add a row in the Leaves tab of the Google Sheet with Status <b>Approved</b>, or set their remaining days under <b>Leave balances</b>.</p>'); };
     $('lvCsv').onclick = function () {
-      downloadCsv('Leave history', [['LeaveID', 'EmpID', 'Name', 'Type', 'From', 'To', 'Days', 'Reason', 'Status', 'AppliedOn', 'DecidedBy']].concat(r.pending.concat(hist).map(function (x) {
-        return [x.id, x.empId, x.name, x.type, dd(x.from), dd(x.to), x.days, x.reason, x.status, x.appliedOn, x.decidedBy];
+      downloadCsv('Leave history', [['LeaveID', 'EmpID', 'Name', 'Department', 'Type', 'From', 'To', 'Days', 'Reason', 'Status', 'AppliedOn', 'DecidedBy']].concat(r.pending.concat(hist).map(function (x) {
+        return [x.id, x.empId, x.name, x.dept || '', x.type, dd(x.from), dd(x.to), x.days, x.reason, x.status, x.appliedOn, x.decidedBy];
       })));
     };
     $('view').onclick = function (ev) {
@@ -1196,6 +1207,53 @@ function drawLeaves(r) {
       if (decision === 'Approved') $('mSave').classList.replace('red', 'green');
     };
   }
+}
+
+/* ------------------------------------------------------------ leave approvals (HOD / Director) */
+RENDER.approvals = function () {
+  return api('approvals', { all: true }).then(function (r) { S.pending = r.pending.length; drawNav(); drawApprovals(r); });
+};
+function drawApprovals(r) {
+  var all = r.scope === 'all', mine = r.pending.filter(function (x) { return x.forMe; });
+  if (!UI.apShow) UI.apShow = 'mine';
+  var list = all && UI.apShow === 'mine' ? mine : r.pending;
+  var hist = r.recent.filter(function (x) { return matches(UI.leaveQ, [x.empId, x.name, x.dept, x.type, x.reason]); });
+  var base = [
+    { h: 'Emp ID', v: function (x) { return x.empId; } },
+    { h: 'Name', v: function (x) { return x.name; } },
+    { h: 'Designation', v: function (x) { return x.designation || ''; } },
+    { h: 'Department', v: function (x) { return x.dept || ''; } },
+    { h: 'Type', v: function (x) { return x.type; } },
+    { h: 'From', v: function (x) { return x.from; }, html: function (x) { return dd(x.from); } },
+    { h: 'To', v: function (x) { return x.to; }, html: function (x) { return dd(x.to); } },
+    { h: 'Days', v: function (x) { return parseFloat(x.days) || 0; }, html: function (x) { return esc(x.days); }, cls: 'r' },
+    { h: 'Reason', v: function (x) { return x.reason; } }
+  ];
+  var pend = base.concat([
+    { h: 'Balance left', v: function (x) { return x.balance && x.balance.remaining !== null ? x.balance.remaining : 9999; }, html: function (x) { return x.balance && x.balance.remaining !== null ? esc(x.balance.remaining) + (x.balance.pending ? ' <span class="mut sm">(' + x.balance.pending + ' pending)</span>' : '') : '<span class="mut">No limit</span>'; }, cls: 'r' },
+    { h: 'Applied on', v: function (x) { return x.appliedOn; } },
+    { h: 'Sent to', v: function (x) { return x.sentTo || ''; } },
+    { h: '', cls: 'act', html: function (x) { return '<button class="btn green sm" data-ok="' + esc(x.id) + '">Approve</button><button class="btn red sm" data-no="' + esc(x.id) + '">Reject</button>'; } }
+  ]);
+  var done = base.concat([
+    { h: 'Status', v: function (x) { return x.status; }, html: function (x) { return statusTag(x.status); } },
+    { h: 'Decided by', v: function (x) { return x.decidedBy || ''; } },
+    { h: 'Decided on', v: function (x) { return x.decidedOn || ''; } }
+  ]);
+  $('view').innerHTML = '<p class="mut" style="margin:0 0 10px">' + (all ? 'As ' + (r.role === 'admin' ? 'admin' : 'Director') + ' you can decide any request. Requests from HODs, and from departments without an HOD, are sent to the Director.' : 'Leave requests from ' + esc(r.hodOf.join(', ')) + ' come to you as HOD.') + '</p>' +
+    (all ? '<div class="bar"><div class="f"><label>Show</label><select id="apS"><option value="mine">Sent to me (' + mine.length + ')</option><option value="all"' + (UI.apShow === 'all' ? ' selected' : '') + '>All pending (' + r.pending.length + ')</option></select></div></div>' : '') +
+    '<div class="card"><h3>Waiting for your decision (' + list.length + ')</h3>' + table('apP', pend, list, 'Nothing waiting for your decision') + '</div>' +
+    '<div class="card"><h3>Recently decided</h3><div class="bar"><div class="f"><label>Search</label><input id="apQ" value="' + esc(UI.leaveQ) + '" placeholder="Name, ID, department, type"></div></div>' + table('apH', done, hist, 'Nothing decided yet') + '</div>';
+  searchBox('apQ', function () { drawApprovals(r); }, 'leaveQ');
+  if ($('apS')) $('apS').onchange = function () { UI.apShow = this.value; drawApprovals(r); };
+  $('view').onclick = function (ev) {
+    var ok = ev.target.closest('[data-ok],[data-no]'); if (!ok) return;
+    var id = ok.dataset.ok || ok.dataset.no, decision = ok.dataset.ok ? 'Approved' : 'Rejected', x = r.pending.filter(function (y) { return y.id === id; })[0];
+    confirmBox(decision === 'Approved' ? 'Approve leave' : 'Reject leave', esc(decision === 'Approved' ? 'Approve' : 'Reject') + ' <b>' + esc(x.name) + '</b>\'s ' + esc(x.type) + ' from ' + dd(x.from) + ' to ' + dd(x.to) + ' (' + esc(x.days) + ' day(s))?<br><span class="mut sm">Reason: ' + esc(x.reason) + '</span>', decision === 'Approved' ? 'Approve' : 'Reject', function () {
+      return api('decideLeave', { id: id, decision: decision }).then(function (d) { return d.message; });
+    });
+    if (decision === 'Approved') $('mSave').classList.replace('red', 'green');
+  };
 }
 
 /* ------------------------------------------------------------ leave balances */
@@ -1276,7 +1334,7 @@ RENDER.report = function () {
 
 /* ------------------------------------------------------------ employees */
 RENDER.employees = function () {
-  var list = (S.data.employees || []).filter(function (e) { return (UI.empInactive || e.active) && matches(UI.q, [e.empId, e.name, e.dept, e.role]); });
+  var list = (S.data.employees || []).filter(function (e) { return (UI.empInactive || e.active) && matches(UI.q, [e.empId, e.name, e.dept, e.role, e.designation || '', (e.hodOf || []).length ? 'hod' : '']); });
   var total = S.data.employees.length, act = activeEmps().length;
   $('view').innerHTML = '<div class="bar"><div class="f"><label>Search</label><input id="eQ" value="' + esc(UI.q) + '" placeholder="Name, ID, dept"></div>' +
     '<label style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" id="eIn"' + (UI.empInactive ? ' checked' : '') + '> Show inactive (' + (total - act) + ')</label><span class="sp"></span>' +
@@ -1284,8 +1342,9 @@ RENDER.employees = function () {
     table('eTable', [
       { h: 'Emp ID', v: function (e) { return e.empId; } },
       { h: 'Name', v: function (e) { return e.name; }, html: function (e) { return '<a href="#" data-emp="' + esc(e.empId) + '">' + esc(e.name) + '</a>'; } },
-      { h: 'Department', v: function (e) { return e.dept; } },
-      { h: 'Role', v: function (e) { return e.role; }, html: function (e) { return e.role === 'admin' ? '<span class="tag info">admin</span>' : 'employee'; } },
+      { h: 'Designation', v: function (e) { return e.designation || ''; } },
+      { h: 'Department', v: function (e) { return e.dept; }, html: function (e) { return esc(e.dept) + ((e.hodOf || []).length ? ' <span class="tag ok" title="HOD of ' + esc(e.hodOf.join(', ')) + '">HOD</span>' : ''); } },
+      { h: 'Role', v: function (e) { return e.role; }, html: function (e) { return e.role === 'admin' ? '<span class="tag info">admin</span>' : e.role === 'director' ? '<span class="tag info">director</span>' : 'employee'; } },
       { h: 'Active', v: function (e) { return e.active ? 'Y' : 'N'; }, html: function (e) { return e.active ? '<span class="tag ok">Active</span>' : '<span class="tag">Inactive</span>'; } },
       { h: 'Join date', v: function (e) { return e.join || ''; }, html: function (e) { return dd(e.join); } },
       { h: 'Phone', v: function (e) { return e.phoneLocked ? 1 : 0; }, html: function (e) { return e.phoneLocked ? 'Locked to a phone' : '<span class="mut">Not signed in yet</span>'; } },
@@ -1294,7 +1353,7 @@ RENDER.employees = function () {
   searchBox('eQ', RENDER.employees);
   $('eIn').onchange = function () { UI.empInactive = this.checked; RENDER.employees(); };
   $('eAdd').onclick = function () { editEmployee(null); };
-  $('eCsv').onclick = function () { downloadCsv('Employees', [['EmpID', 'Name', 'Department', 'Role', 'Active', 'JoinDate', 'PhoneLocked']].concat(list.map(function (e) { return [e.empId, e.name, e.dept, e.role, e.active ? 'Y' : 'N', dd(e.join), e.phoneLocked ? 'Y' : 'N']; }))); };
+  $('eCsv').onclick = function () { downloadCsv('Employees', [['EmpID', 'Name', 'Designation', 'Department', 'HOD of', 'Role', 'Active', 'JoinDate', 'PhoneLocked']].concat(list.map(function (e) { return [e.empId, e.name, e.designation || '', e.dept, (e.hodOf || []).join(', '), e.role, e.active ? 'Y' : 'N', dd(e.join), e.phoneLocked ? 'Y' : 'N']; }))); };
   $('view').onclick = function (ev) {
     var a = ev.target.closest('[data-emp]'); if (a) { ev.preventDefault(); employeeMonth(a.dataset.emp, ''); return; }
     var b = ev.target.closest('[data-edit]'); if (b) { editEmployee(S.data.employees.filter(function (e) { return e.empId === b.dataset.edit; })[0]); return; }
@@ -1308,22 +1367,70 @@ RENDER.employees = function () {
 };
 function editEmployee(e) {
   var isNew = !e; e = e || { active: true, role: 'employee' };
-  var depts = {}; (S.data.employees || []).forEach(function (x) { if (x.dept) depts[x.dept] = 1; });
+  var depts = {}; (S.data.departments || []).forEach(function (x) { depts[x.name] = 1; }); (S.data.employees || []).forEach(function (x) { if (x.dept) depts[x.dept] = 1; });
+  var deptRows = S.data.departments || [], hasOrg = !!S.data.departments;
+  var isHod = !!(e.dept && (e.hodOf || []).some(function (x) { return x.toLowerCase() === e.dept.toLowerCase(); }));
   var html = '<div class="two"><div><label>Employee ID</label><input id="eId" value="' + esc(e.empId || '') + '"' + (isNew ? '' : ' readonly') + ' placeholder="e.g. 1005"></div>' +
     '<div><label>Name</label><input id="eName" value="' + esc(e.name || '') + '"></div>' +
     '<div><label>Department</label><input id="eDept" list="deptList" value="' + esc(e.dept || '') + '"><datalist id="deptList">' + Object.keys(depts).map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist></div>' +
+    (hasOrg ? '<div><label>Designation</label><input id="eDesig" maxlength="60" value="' + esc(e.designation || '') + '" placeholder="e.g. Service Engineer"></div>' +
+      '<div><label>HOD of this department</label><select id="eHod"><option value="N">No</option><option value="Y"' + (isHod ? ' selected' : '') + '>Yes</option></select><div class="mut sm">Leave requests from the department go to the HOD.</div><div class="mut sm" id="eHodNote"></div></div>' : '') +
     '<div><label>Join date (optional)</label><input type="date" id="eJoin" value="' + esc(e.join || '') + '"></div>' +
-    '<div><label>Role</label><select id="eRole"><option value="employee">Employee</option><option value="admin"' + (e.role === 'admin' ? ' selected' : '') + '>Admin</option></select></div>' +
+    '<div><label>Role</label><select id="eRole"><option value="employee">Employee</option><option value="admin"' + (e.role === 'admin' ? ' selected' : '') + '>Admin</option>' + (hasOrg ? '<option value="director"' + (e.role === 'director' ? ' selected' : '') + '>Director (decides any leave request)</option>' : '') + '</select></div>' +
     '<div><label>Status</label><select id="eAct"><option value="Y">Active</option><option value="N"' + (e.active ? '' : ' selected') + '>Inactive (left the company)</option></select></div></div>' +
     '<label>' + (isNew ? 'PIN (4 to 8 digits)' : 'New PIN (leave empty to keep the current PIN)') + '</label><input id="ePin" inputmode="numeric" maxlength="8" autocomplete="off">';
   modal(isNew ? 'Add employee' : 'Edit ' + e.name, html, {
     left: !isNew && e.phoneLocked ? '<button class="btn ghost" id="eReset">Reset phone lock</button>' : '',
     save: function () {
-      return api('saveEmployee', { isNew: isNew, empId: val('eId'), name: val('eName'), dept: val('eDept'), join: val('eJoin'), role: val('eRole'), active: val('eAct') === 'Y', pin: val('ePin') })
-        .then(function (d) { return d.message; });
+      var q = { isNew: isNew, empId: val('eId'), name: val('eName'), dept: val('eDept'), join: val('eJoin'), role: val('eRole'), active: val('eAct') === 'Y', pin: val('ePin') };
+      if (hasOrg) { q.designation = val('eDesig'); q.isHod = val('eHod') === 'Y'; }
+      return api('saveEmployee', q).then(function (d) { return d.message; });
     }
   });
+  if (hasOrg) {
+    var hodNote = function () {
+      var k = val('eDept').toLowerCase(), dd0 = deptRows.filter(function (x) { return x.name.toLowerCase() === k; })[0];
+      $('eHodNote').textContent = val('eHod') === 'Y' && dd0 && dd0.hod && dd0.hod.toLowerCase() !== String(e.empId || '').toLowerCase() ? 'This replaces ' + (dd0.hodName || dd0.hod) + ' as HOD of ' + dd0.name + '.' : '';
+    };
+    $('eDept').oninput = hodNote; $('eHod').onchange = hodNote;
+  }
   if ($('eReset')) $('eReset').onclick = function () { api('resetDevice', { empId: e.empId }).then(function (d) { closeModal(); toast(d.message); reload(); }).catch(function (x) { $('mErr').textContent = x.message; }); };
+}
+
+/* ------------------------------------------------------------ departments */
+RENDER.departments = function () {
+  if (!S.data.departments) { $('view').innerHTML = '<div class="note">Update the Google script (Code.gs) to manage departments and HODs.</div>'; return; }
+  var list = S.data.departments.filter(function (d) { return matches(UI.q, [d.name, d.hodName, d.hod]); });
+  var dirs = (S.data.employees || []).filter(function (e) { return e.active && e.role === 'director'; });
+  $('view').innerHTML = '<div class="bar"><div class="f"><label>Search</label><input id="dQ" value="' + esc(UI.q) + '" placeholder="Department or HOD"></div><span class="sp"></span><button class="btn ghost" id="dCsv">Export Excel</button><button class="btn" id="dAdd">+ Add department</button></div>' +
+    '<p class="mut" style="margin:0 0 10px">Leave requests go to the HOD of the employee\'s department. Requests from an HOD, or from a department without an HOD, go to the Director' +
+    (dirs.length ? ' (' + dirs.map(function (e) { return esc(e.name); }).join(', ') + ')' : ' <b>(no Director set yet: set Role = Director on the Employees page; until then admins decide them)</b>') + '. The Director and admins can decide any request.</p>' +
+    table('dT', [
+      { h: 'Department', v: function (d) { return d.name; } },
+      { h: 'HOD', v: function (d) { return d.hodName || ''; }, html: function (d) { return d.hodName ? esc(d.hodName) + ' <span class="mut sm">' + esc(d.hod) + '</span>' + (d.hodActive ? '' : ' <span class="tag bad">inactive</span>') : (d.hod ? '<span class="tag bad">' + esc(d.hod) + ' not found</span>' : '<span class="tag warn">No HOD</span>'); } },
+      { h: 'Active employees', v: function (d) { return d.count; }, cls: 'r' },
+      { h: '', cls: 'act', html: function (d) { return (d.count ? '' : '<button class="btn red sm" data-del="' + esc(d.name) + '">Delete</button>') + '<button class="btn sm" data-edit="' + esc(d.name) + '">Edit</button>'; } }
+    ], list, 'No departments yet');
+  searchBox('dQ', RENDER.departments);
+  $('dAdd').onclick = function () { editDepartment(null); };
+  $('dCsv').onclick = function () { downloadCsv('Departments', [['Department', 'HOD EmpID', 'HOD name', 'Active employees']].concat(list.map(function (d) { return [d.name, d.hod, d.hodName, d.count]; }))); };
+  $('view').onclick = function (ev) {
+    var b = ev.target.closest('[data-edit]'); if (b) { editDepartment(S.data.departments.filter(function (d) { return d.name === b.dataset.edit; })[0]); return; }
+    var x = ev.target.closest('[data-del]'); if (x) confirmBox('Delete department', 'Delete <b>' + esc(x.dataset.del) + '</b>?', 'Delete', function () {
+      return api('deleteDepartment', { name: x.dataset.del }).then(function (r) { return r.message; });
+    });
+  };
+};
+function editDepartment(d) {
+  var isNew = !d; d = d || { name: '', hod: '', count: 0 };
+  var opts = '<option value="">No HOD (requests go to the Director)</option>' + activeEmps().slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (e) {
+    return '<option value="' + esc(e.empId) + '"' + (d.hod && e.empId.toLowerCase() === d.hod.toLowerCase() ? ' selected' : '') + '>' + esc(e.name + ' (' + e.empId + (e.dept ? ', ' + e.dept : '') + ')') + '</option>';
+  }).join('');
+  modal(isNew ? 'Add department' : 'Edit ' + d.name, '<label>Department name</label><input id="dName" maxlength="40" value="' + esc(d.name) + '">' +
+    '<label>HOD</label><select id="dHod">' + opts + '</select>' +
+    '<p class="mut sm">Leave requests from employees of this department go to the HOD.' + (isNew ? '' : ' Renaming also moves the department\'s ' + d.count + ' employee(s) to the new name.') + '</p>', {
+    save: function () { return api('saveDepartment', { oldName: isNew ? '' : d.name, name: val('dName'), hod: val('dHod') }).then(function (r) { return r.message; }); }
+  });
 }
 
 /* ------------------------------------------------------------ locations */

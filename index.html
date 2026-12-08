@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Attendance">
+<meta name="theme-color" content="#1a7fb5">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Kinemach Attendance</title>
+<style>
+/* iPhone: keep content clear of the notch and the home bar */
+header{padding-top:calc(13px + env(safe-area-inset-top))!important}
+nav{padding-bottom:env(safe-area-inset-bottom)}
+#login{padding-top:calc(28px + env(safe-area-inset-top))!important;padding-bottom:calc(28px + env(safe-area-inset-bottom))!important}
+html,body{overscroll-behavior:none}
+input,select,textarea{font-size:16px}
+#a2hs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;background:#fff;color:#17212b;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:14px}
+#a2hs b{display:block;margin-bottom:4px}
+#a2hs button{float:right;border:0;background:none;color:#1a7fb5;font-weight:600;padding:2px 0 0 10px}
+:root{--p:#1a7fb5;--pd:#14668f;--pl:#d6ecf8;--bg:#f3f5f7;--card:#fff;--tx:#17212b;--mut:#66727f;--line:#e3e7eb;
+--ok:#15803d;--okb:#dcfce7;--warn:#b45309;--warnb:#fef3c7;--bad:#b91c1c;--badb:#fee2e2;--info:#1d4ed8;--infob:#dbeafe;--gray:#475569;--grayb:#e8ecf0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:15px/1.45 Roboto,"Segoe UI",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.hide{display:none!important}
+#login{min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:28px;background:linear-gradient(170deg,var(--p),var(--pd) 60%)}
+#login .box{background:var(--card);border-radius:18px;padding:26px 22px;box-shadow:0 12px 34px rgba(0,0,0,.22)}
+#login h1{margin:0 0 4px;font-size:22px}
+#login p{margin:0 0 18px;color:var(--mut)}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 5px}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--p)}
+textarea{resize:none;height:70px}
+.btn{display:block;width:100%;padding:13px;border:0;border-radius:11px;background:var(--p);color:#fff;font-weight:600;margin-top:16px}
+.btn:active{background:var(--pd)}
+.btn.out{background:#b45309}
+.btn.ghost{background:#fff;color:var(--p);border:1px solid var(--p)}
+.btn.small{display:inline-block;width:auto;padding:8px 14px;margin:0;font-size:13px}
+.btn.red{background:var(--bad)}
+.btn[disabled]{opacity:.55}
+#app{display:flex;flex-direction:column;height:100%}
+header{background:var(--p);color:#fff;padding:13px 16px;display:flex;align-items:center;gap:10px}
+header .t{flex:1;min-width:0}
+header .t b{display:block;font-size:15px;line-height:1.25}
+header .t span{font-size:12px;opacity:.85}
+header button{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:9px;padding:8px 11px;font-size:13px}
+main{flex:1;overflow-y:auto;padding:14px 14px 22px}
+nav{display:flex;background:#fff;border-top:1px solid var(--line)}
+nav button{flex:1;border:0;background:none;padding:9px 2px 10px;font-size:11px;color:var(--mut)}
+nav button svg{display:block;margin:0 auto 2px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--p);font-weight:600}
+.card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(20,30,40,.07)}
+.card h3{margin:0 0 10px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);font-weight:600}
+.big{font-size:26px;font-weight:700;margin:2px 0}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.row{display:flex;align-items:center;gap:10px}.row .grow{flex:1;min-width:0}
+.seg{display:flex;background:var(--grayb);border-radius:10px;padding:3px;margin:12px 0 2px}
+.seg button{flex:1;border:0;background:none;padding:9px 2px;font-size:14px;border-radius:8px;color:var(--mut);font-weight:600}
+.seg button.on{background:#fff;color:var(--p);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;background:var(--grayb);color:var(--gray);white-space:nowrap}
+.tag.ok{background:var(--okb);color:var(--ok)}.tag.warn{background:var(--warnb);color:var(--warn)}
+.tag.bad{background:var(--badb);color:var(--bad)}.tag.info{background:var(--infob);color:var(--info)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--bg);border-radius:11px;padding:10px 6px;text-align:center}
+.tile b{display:block;font-size:20px}.tile span{font-size:11px;color:var(--mut)}
+.list>div{padding:11px 0;border-top:1px solid var(--line)}
+.list>div:first-child{border-top:0;padding-top:2px}
+.times{display:flex;gap:8px;margin:12px 0 2px}
+.times div{flex:1;background:var(--bg);border-radius:11px;padding:10px;text-align:center}
+.times b{display:block;font-size:18px}.times span{font-size:11px;color:var(--mut)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:10px 0 2px;padding-bottom:2px}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 12px;font-size:13px;white-space:nowrap;color:var(--mut)}
+.chips button.on{background:var(--p);border-color:var(--p);color:#fff}
+.note{background:var(--warnb);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px}
+table{border-collapse:collapse;font-size:13px;width:100%}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th:nth-child(1),td:nth-child(1){text-align:left}
+th{color:var(--mut);font-weight:600;font-size:12px}
+.scroll{overflow-x:auto}
+#toast{position:fixed;left:16px;right:16px;bottom:78px;background:#1f2933;color:#fff;padding:12px 15px;border-radius:11px;z-index:50;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#toast.err{background:var(--bad)}
+#busy{position:fixed;inset:0;background:rgba(255,255,255,.72);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut)}
+.spin{width:34px;height:34px;border:3px solid var(--pl);border-top-color:var(--p);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#modal{position:fixed;inset:0;background:rgba(15,23,32,.45);z-index:30;display:flex;align-items:flex-end}
+#modal .sheet{background:var(--bg);width:100%;max-height:88%;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 14px 22px}
+#modal .sheet h2{margin:0 0 12px;font-size:17px}
+.empty{text-align:center;color:var(--mut);padding:18px 0}
+.chk{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:15px;color:var(--tx)}
+.chk input{width:20px;height:20px;padding:0;flex:none}
+.days{display:flex;flex-wrap:wrap;gap:4px 16px}
+.tap{cursor:pointer}
+</style>
+</head>
+<body>
+
+<div id="login" class="hide">
+  <div class="box">
+    <img src="logo.png" alt="Kinemach" style="display:block;height:44px;margin:0 0 14px -4px">
+    <h1>Attendance</h1>
+    <p>Kinemach Engineering and Machines<br>Sign in with your employee ID and PIN</p>
+    <label for="lgId">Employee ID</label>
+    <input id="lgId" autocomplete="off" autocapitalize="characters">
+    <label for="lgPin">PIN</label>
+    <input id="lgPin" type="password" inputmode="numeric" maxlength="8">
+    <button class="btn" id="lgBtn">Sign in</button>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <header>
+    <div class="t"><b id="hCompany">Attendance</b><span id="hUser"></span></div>
+    <button id="menuBtn">Account</button>
+  </header>
+  <main id="main"></main>
+  <nav id="nav"></nav>
+</div>
+
+<div id="modal" class="hide"><div class="sheet" id="sheet"></div></div>
+<div id="busy" class="hide"><div class="spin"></div><div id="busyTx">Please wait…</div></div>
+<div id="toast" class="hide"></div>
+
+<script src="config.js"></script>
+<script>
+"use strict";
+var N = window.Native || null;
+var S = { token: '', user: null, company: '', tab: 'home', home: null, mode: 'Office', adminTab: 'today', filter: 'All' };
+var $ = function (id) { return document.getElementById(id); };
+
+/* ---------- small helpers ---------- */
+function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function getPref(k) { try { return N ? N.getPref(k) : (localStorage.getItem(k) || ''); } catch (e) { return ''; } }
+function setPref(k, v) { try { if (N) N.setPref(k, v); else localStorage.setItem(k, v); } catch (e) { } }
+/* Phone ID. Android uses the system ID. iPhone/web makes a random ID once and keeps it,
+   so the backend's one-phone-per-employee lock also works on iPhones. */
+function isIosSafariTab() {
+  if (N) return false;
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  return ios && !standalone;
+}
+function deviceId() {
+  if (N) return N.getDeviceId();
+  var id = getPref('deviceId');
+  if (!id) {
+    var r = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+    id = 'ios-' + r; setPref('deviceId', id);
+  }
+  return id;
+}
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/* Dates are shown as DD-MM-YY everywhere. */
+function niceDate(d) { if (!d) return ''; var p = d.split('-'); return p[2] + '-' + p[1] + '-' + p[0].slice(2); }
+function shortDate(d) { return niceDate(d); }
+var toastTimer;
+function toast(msg, err) {
+  var t = $('toast'); t.textContent = msg; t.className = err ? 'err' : '';
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = 'hide'; }, err ? 5000 : 3000);
+}
+function busy(on, text) { $('busyTx').textContent = text || 'Please wait…'; $('busy').className = on ? '' : 'hide'; }
+function tagFor(kind) {
+  var c = { 'Present': 'ok', 'In': 'ok', 'Checked out': 'ok', 'Approved': 'ok', 'Late': 'warn', 'Half Day': 'warn', 'Pending': 'warn', 'Not marked': 'warn',
+    'Absent': 'bad', 'Rejected': 'bad', 'Leave': 'info', 'Holiday': 'info' }[kind] || '';
+  return '<span class="tag ' + c + '">' + esc(kind) + '</span>';
+}
+
+/* ---------- native bridge callbacks ---------- */
+var cbs = {}, cbSeq = 0;
+window.__nativeCb = function (id, ok, payload) { var f = cbs[id]; if (!f) return; delete cbs[id]; f(ok, payload); };
+function nativeCall(fn) {
+  return new Promise(function (res, rej) {
+    var id = 'c' + (++cbSeq);
+    cbs[id] = function (ok, payload) { if (ok) res(payload); else rej(new Error(payload || 'Failed')); };
+    fn(id);
+  });
+}
+
+/* ---------- server ---------- */
+function transport(body) {
+  if (!/^https?:\/\//.test(BACKEND_URL)) return Promise.reject(new Error('Backend URL is not set in config.js'));
+  if (N) return nativeCall(function (id) { N.post(id, BACKEND_URL, body); });
+  return fetch(BACKEND_URL, { method: 'POST', body: body }).then(function (r) { return r.text(); });
+}
+function api(action, data, quiet) {
+  var req = { action: action, token: S.token };
+  for (var k in (data || {})) req[k] = data[k];
+  if (!quiet) busy(true);
+  return transport(JSON.stringify(req)).then(function (text) {
+    var j;
+    try { j = JSON.parse(text); } catch (e) { throw new Error('Server did not respond properly. Check the backend URL and deployment.'); }
+    if (!j.ok) { var er = new Error(j.error || 'Something went wrong'); er.code = j.code; throw er; }
+    return j.data;
+  }).then(function (d) { if (!quiet) busy(false); return d; }, function (e) {
+    if (!quiet) busy(false);
+    if (e.code === 'AUTH') { logout(); }
+    else if (!e.code && /fetch|network|resolve host|timeout|connect/i.test(e.message)) e = new Error('No internet connection. Try again.');
+    throw e;
+  });
+}
+function fail(e) { toast(e.message || String(e), true); }
+
+function getLocation() {
+  if (N) return nativeCall(function (id) { N.getLocation(id); }).then(function (p) { return JSON.parse(p); });
+  return new Promise(function (res, rej) {
+    if (!navigator.geolocation) return rej(new Error('Location is not available'));
+    var best = null, done = false, wid = null;
+    function finish() {
+      if (done) return; done = true;
+      if (wid !== null) navigator.geolocation.clearWatch(wid);
+      clearTimeout(t);
+      if (!best) return rej(new Error('Could not get your location. Allow location access for this app and try again.'));
+      var c = best.coords;
+      if (c.accuracy > 1000) return rej(new Error('Your location is not precise. On iPhone: Settings > Privacy & Security > Location Services > Safari Websites > turn on Precise Location.'));
+      res({ lat: c.latitude, lng: c.longitude, acc: c.accuracy, mock: false });
+    }
+    var t = setTimeout(finish, 15000);
+    wid = navigator.geolocation.watchPosition(function (p) {
+      if (!best || p.coords.accuracy < best.coords.accuracy) best = p;
+      if (best.coords.accuracy <= 30) finish();
+    }, function (e) {
+      if (best) return finish();
+      done = true; clearTimeout(t); if (wid !== null) navigator.geolocation.clearWatch(wid);
+      rej(new Error(e && e.code === 1
+        ? 'Location permission is off. On iPhone: Settings > Privacy & Security > Location Services > Safari Websites > While Using, then try again.'
+        : 'Could not get your location. Turn on Location Services and try again.'));
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
+
+/* ---------- session ---------- */
+function showLogin() { $('app').className = 'hide'; $('login').className = ''; }
+function showApp() {
+  $('login').className = 'hide'; $('app').className = '';
+  $('hCompany').textContent = S.company || 'Attendance';
+  $('hUser').textContent = S.user.name + ' · ' + S.user.empId;
+  drawNav(); go('home');
+}
+function logout() { M.data = null; lastReport = null; S.token = ''; S.user = null; setPref('session', ''); closeModal(); showLogin(); }
+$('lgBtn').onclick = function () {
+  var id = $('lgId').value.trim(), pin = $('lgPin').value.trim();
+  if (!id || !pin) return toast('Enter employee ID and PIN', true);
+  /* Safari tabs and the home-screen app keep separate storage, so the phone lock must be made from the installed app. */
+  if (isIosSafariTab()) return toast('First add this app to your Home Screen (Share button > Add to Home Screen), then open it from the new icon.', true);
+  api('login', { empId: id, pin: pin, deviceId: deviceId() }).then(function (d) {
+    S.token = d.token; S.user = d.user; S.company = d.company;
+    setPref('session', JSON.stringify({ token: d.token, user: d.user, company: d.company }));
+    $('lgPin').value = ''; showApp();
+  }, fail);
+};
+$('menuBtn').onclick = function () {
+  openModal('<h2>' + esc(S.user.name) + '</h2>' +
+    '<div class="card"><div class="mut sm">Employee ID ' + esc(S.user.empId) + (S.user.dept ? ' · ' + esc(S.user.dept) : '') + '</div>' +
+    '<label>Current PIN</label><input id="pOld" type="password" inputmode="numeric" maxlength="8">' +
+    '<label>New PIN (4 to 8 digits)</label><input id="pNew" type="password" inputmode="numeric" maxlength="8">' +
+    '<button class="btn" id="pBtn">Change PIN</button></div>' +
+    '<button class="btn ghost" id="loBtn">Sign out</button>');
+  $('pBtn').onclick = function () {
+    api('changePin', { oldPin: $('pOld').value, newPin: $('pNew').value }).then(function () { closeModal(); toast('PIN changed'); }, fail);
+  };
+  $('loBtn').onclick = logout;
+};
+
+/* ---------- navigation ---------- */
+var ICONS = {
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  history: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  leave: '<path d="M4 20l16-8L4 4l3 8z"/><path d="M7 12h6"/>',
+  holidays: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  admin: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><path d="M17 4a3.5 3.5 0 010 7M19 14c2 1 3 3 3 6"/>'
+};
+function drawNav() {
+  var tabs = [['home', 'Home'], ['history', 'History'], ['leave', 'Leave'], ['holidays', 'Holidays']];
+  if (S.user.role === 'admin') tabs.push(['admin', 'Admin']);
+  $('nav').innerHTML = tabs.map(function (t) {
+    return '<button data-tab="' + t[0] + '"><svg viewBox="0 0 24 24">' + ICONS[t[0]] + '</svg>' + t[1] + '</button>';
+  }).join('');
+  Array.prototype.forEach.call($('nav').children, function (b) { b.onclick = function () { go(b.getAttribute('data-tab')); }; });
+}
+function go(tab) {
+  S.tab = tab;
+  Array.prototype.forEach.call($('nav').children, function (b) { b.className = b.getAttribute('data-tab') === tab ? 'on' : ''; });
+  $('main').innerHTML = ''; $('main').scrollTop = 0;
+  ({ home: loadHome, history: loadHistory, leave: loadLeave, holidays: loadHolidays, admin: loadAdmin })[tab]();
+}
+function openModal(html) { $('sheet').innerHTML = html; $('modal').className = ''; }
+function closeModal() { $('modal').className = 'hide'; $('sheet').innerHTML = ''; }
+$('modal').onclick = function (e) { if (e.target === $('modal')) closeModal(); };
+window.onBack = function () {
+  if ($('modal').className !== 'hide') { closeModal(); return true; }
+  if (S.user && S.tab !== 'home') { go('home'); return true; }
+  return false;
+};
+
+/* ---------- home ---------- */
+function loadHome() { api('home').then(function (d) { S.home = d; S.company = d.company; $('hCompany').textContent = d.company; if (S.tab === 'home') drawHome(); }, fail); }
+function drawHome() {
+  var h = S.home, r = h.record, html = '';
+  html += '<div class="card"><div class="row"><div class="grow"><div class="mut sm">' + esc(h.day) + '</div><div class="big">' + niceDate(h.date) + '</div></div>' +
+    '<span class="tag ' + (h.dayType === 'Working day' ? '' : 'info') + '">' + esc(h.dayType) + '</span></div>' +
+    (h.onLeave ? '<div class="sm mut" style="margin-top:6px">You are on approved ' + esc(h.onLeave) + ' today</div>' : '') + '</div>';
+
+  html += '<div class="card"><h3>Today</h3>';
+  if (h.openRecord) {
+    html += '<div class="note">You did not check out of your shift that started ' + shortDate(h.openRecord.date) + ' at ' + esc(h.openRecord.inTime) +
+      ' (' + esc(h.openRecord.place) + ').<br><button class="btn small out" id="coOld" style="margin-top:8px">Check out of that shift</button></div>';
+  }
+  if (!r) {
+    var types = { Office: 0, Site: 0 };
+    h.locations.forEach(function (l) { types[l.type]++; });
+    html += '<div class="seg"><button data-m="Office" class="' + (S.mode === 'Office' ? 'on' : '') + '">Office</button><button data-m="Site" class="' + (S.mode === 'Site' ? 'on' : '') + '">Site / Field</button></div>';
+    var opts = h.locations.filter(function (l) { return l.type === S.mode; });
+    if (S.mode === 'Office') {
+      if (opts.length > 1) html += '<label>Office</label><select id="place"><option value="">Nearest office</option>' + opts.map(function (l) { return '<option>' + esc(l.name) + '</option>'; }).join('') + '</select>';
+      else if (!opts.length) html += '<div class="mut sm" style="margin-top:10px">No office location has been set up yet.</div>';
+    } else {
+      html += '<label>Site</label><select id="place">' + opts.map(function (l) { return '<option>' + esc(l.name) + '</option>'; }).join('') +
+        (h.allowOtherSite ? '<option value="__other">Other site (type name)</option>' : '') + '</select>' +
+        '<input id="other" class="hide" placeholder="Customer / site name" style="margin-top:8px" maxlength="80">';
+    }
+    html += '<button class="btn" id="ciBtn">Check In</button><div class="mut sm" style="margin-top:8px;text-align:center">Your GPS location is recorded with the check-in</div>';
+  } else {
+    html += '<div class="row"><div class="grow"><b>' + esc(r.place) + '</b><div class="mut sm">' + esc(r.mode) + (r.remarks ? ' · ' + esc(r.remarks) : '') + '</div></div>' + tagFor(r.status) + '</div>' +
+      '<div class="times"><div><b>' + esc(r.inTime) + '</b><span>Check in</span></div><div><b>' + (r.outTime ? esc(r.outTime) : '—') + '</b><span>Check out</span></div><div><b>' + (r.hours ? esc(r.hours) + ' h' : '—') + '</b><span>Worked</span></div></div>';
+    if (!r.outTime) html += '<button class="btn out" id="coBtn">Check Out</button>';
+    else html += '<div class="mut sm" style="margin-top:10px;text-align:center">Attendance complete for today</div>';
+  }
+  html += '</div>';
+
+  if (S.user.role === 'admin' && h.pendingLeaves) html += '<div class="card row" id="pendCard"><div class="grow"><b>' + h.pendingLeaves + ' leave request(s)</b><div class="mut sm">waiting for your approval</div></div><span class="tag warn">Review</span></div>';
+
+  html += '<div class="card"><h3>Leave balance ' + h.date.slice(0, 4) + '</h3>' + balanceHtml(h.balance) + '</div>';
+  if (h.nextHolidays.length) {
+    html += '<div class="card"><h3>Upcoming holidays</h3><div class="list">' + h.nextHolidays.map(function (x) {
+      return '<div class="row"><div class="grow"><b>' + esc(x.name) + '</b><div class="mut sm">' + esc(x.day) + '</div></div><span>' + niceDate(x.date) + '</span></div>';
+    }).join('') + '</div></div>';
+  }
+  $('main').innerHTML = html;
+
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.onclick = function () { S.mode = b.getAttribute('data-m'); drawHome(); }; });
+  var sel = $('place'), other = $('other');
+  if (sel && other) { var sync = function () { other.className = sel.value === '__other' ? '' : 'hide'; }; sel.onchange = sync; sync(); }
+  if ($('ciBtn')) $('ciBtn').onclick = function () {
+    var data = { mode: S.mode, place: sel ? sel.value : '', otherPlace: other ? other.value.trim() : '' };
+    if (data.place === '__other' && !data.otherPlace) return toast('Enter the site name', true);
+    mark('checkIn', data);
+  };
+  if ($('coBtn')) $('coBtn').onclick = function () { mark('checkOut', {}); };
+  if ($('coOld')) $('coOld').onclick = function () { mark('checkOut', {}); };
+  if ($('pendCard')) $('pendCard').onclick = function () { S.adminTab = 'approvals'; go('admin'); };
+}
+function mark(action, data) {
+  busy(true, 'Getting your location…');
+  getLocation().then(function (loc) {
+    data.lat = loc.lat; data.lng = loc.lng; data.acc = loc.acc; data.mock = !!loc.mock;
+    busy(true, 'Saving…');
+    return api(action, data, true);
+  }).then(function (d) { busy(false); toast(d.message); loadHome(); }, function (e) { busy(false); fail(e); });
+}
+function balanceHtml(list) {
+  if (!list.length) return '<div class="empty">No leave types set up</div>';
+  return '<div class="list">' + list.map(function (b) {
+    var right = b.remaining === null ? '<span class="mut sm">' + b.used + ' used</span>' : '<b>' + b.remaining + '</b><span class="mut sm"> / ' + b.perYear + ' left</span>';
+    return '<div class="row"><div class="grow">' + esc(b.type) + (b.pending ? '<div class="mut sm">' + b.pending + ' day(s) pending approval</div>' : '') + '</div><div>' + right + '</div></div>';
+  }).join('') + '</div>';
+}
+
+/* ---------- history ---------- */
+function loadHistory(month) {
+  api('history', { month: month || '' }).then(function (d) {
+    if (S.tab !== 'history') return;
+    $('main').innerHTML = '<div class="card"><label style="margin-top:0">Month</label><input type="month" id="hMonth" value="' + d.month + '" max="' + d.today.slice(0, 7) + '"></div>' + monthHtml(d);
+    $('hMonth').onchange = function () { if (this.value) loadHistory(this.value); };
+  }, fail);
+}
+function monthHtml(d) {
+  var s = d.summary;
+  var tiles = [[s.present, 'Present'], [s.late, 'Late'], [s.halfDay, 'Half day'], [s.leave, 'Leave'], [s.absent, 'Absent'], [s.hours, 'Hours']];
+  var html = '<div class="card"><h3>Summary</h3><div class="tiles">' + tiles.map(function (t) { return '<div class="tile"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>'; }).join('') + '</div>' +
+    (s.missingOut ? '<div class="mut sm" style="margin-top:10px">' + s.missingOut + ' day(s) without check-out</div>' : '') + '</div>';
+  var rows = d.days.filter(function (x) { return x.kind !== '-' && !(x.kind === 'Weekly Off' && x.date > d.today); }).reverse();
+  html += '<div class="card"><h3>Days</h3>' + (rows.length ? '<div class="list">' + rows.map(function (x) {
+    var sub = x.inTime ? esc(x.inTime) + ' – ' + (x.outTime ? esc(x.outTime) : 'no check-out') + (x.hours ? ' · ' + esc(x.hours) + ' h' : '') + ' · ' + esc(x.place) : esc(x.note || '');
+    return '<div class="row"><div style="width:52px"><b>' + (+x.date.slice(8)) + '</b> <span class="mut sm">' + x.day + '</span></div><div class="grow sm mut">' + sub + '</div>' + tagFor(x.kind) + '</div>';
+  }).join('') + '</div>' : '<div class="empty">Nothing to show</div>') + '</div>';
+  return html;
+}
+
+/* ---------- leave ---------- */
+function loadLeave() {
+  api('leaves').then(function (d) {
+    if (S.tab !== 'leave') return;
+    var html = '<div class="card"><h3>Balance ' + d.year + '</h3>' + balanceHtml(d.balance) + '<button class="btn" id="applyBtn">Apply for leave</button></div>';
+    html += '<div class="card"><h3>My requests</h3>' + (d.requests.length ? '<div class="list">' + d.requests.map(function (r) {
+      return '<div><div class="row"><div class="grow"><b>' + esc(r.type) + '</b> · ' + esc(r.days) + ' day(s)</div>' + tagFor(r.status) + '</div>' +
+        '<div class="mut sm">' + shortDate(r.from) + (r.to !== r.from ? ' – ' + shortDate(r.to) : '') + ' · ' + esc(r.reason) + '</div>' +
+        (r.status === 'Pending' ? '<button class="btn small ghost" data-cancel="' + esc(r.id) + '" style="margin-top:8px">Cancel request</button>' : '') + '</div>';
+    }).join('') + '</div>' : '<div class="empty">No leave requests yet</div>') + '</div>';
+    $('main').innerHTML = html;
+    $('applyBtn').onclick = function () { applyForm(d.balance); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-cancel]'), function (b) {
+      b.onclick = function () { api('cancelLeave', { id: b.getAttribute('data-cancel') }).then(function (x) { toast(x.message); loadLeave(); }, fail); };
+    });
+  }, fail);
+}
+function applyForm(balance) {
+  openModal('<h2>Apply for leave</h2><div class="card"><label style="margin-top:0">Leave type</label><select id="lvType">' + balance.map(function (b) {
+    return '<option value="' + esc(b.type) + '">' + esc(b.type) + (b.remaining === null ? '' : ' (' + (b.remaining - b.pending) + ' available)') + '</option>';
+  }).join('') + '</select><label>From</label><input type="date" id="lvFrom"><label>To</label><input type="date" id="lvTo">' +
+    '<label>Reason</label><textarea id="lvReason" maxlength="300"></textarea><button class="btn" id="lvSend">Send request</button></div>');
+  $('lvFrom').onchange = function () { if (!$('lvTo').value || $('lvTo').value < this.value) $('lvTo').value = this.value; };
+  $('lvSend').onclick = function () {
+    var q = { type: $('lvType').value, from: $('lvFrom').value, to: $('lvTo').value, reason: $('lvReason').value.trim() };
+    if (!q.from || !q.to) return toast('Choose the dates', true);
+    if (!q.reason) return toast('Enter a reason', true);
+    api('applyLeave', q).then(function (x) { closeModal(); toast(x.message); loadLeave(); }, fail);
+  };
+}
+
+/* ---------- holidays ---------- */
+function loadHolidays() {
+  api('holidays', {}).then(function (d) {
+    if (S.tab !== 'holidays') return;
+    $('main').innerHTML = '<div class="card"><h3>Holidays ' + d.year + '</h3>' + (d.holidays.length ? '<div class="list">' + d.holidays.map(function (x) {
+      var past = x.date < d.today;
+      return '<div class="row" style="' + (past ? 'opacity:.5' : '') + '"><div class="grow"><b>' + esc(x.name) + '</b><div class="mut sm">' + esc(x.day) + '</div></div><span>' + shortDate(x.date) + '</span></div>';
+    }).join('') + '</div>' : '<div class="empty">No holidays listed for this year</div>') + '</div>' +
+      '<div class="card"><h3>Weekly off</h3>' + esc(d.weeklyOff || 'None') + '</div>';
+  }, fail);
+}
+
+/* ---------- admin ---------- */
+function loadAdmin() {
+  $('main').innerHTML = '<div class="seg" style="margin-top:0"><button data-a="today">Today</button><button data-a="approvals">Approvals</button><button data-a="report">Report</button><button data-a="manage">Manage</button></div><div id="adminBody" style="margin-top:12px"></div>';
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) {
+    b.className = b.getAttribute('data-a') === S.adminTab ? 'on' : '';
+    b.onclick = function () { S.adminTab = b.getAttribute('data-a'); loadAdmin(); };
+  });
+  ({ today: adminToday, approvals: adminApprovals, report: adminReport, manage: adminManage })[S.adminTab]();
+}
+function adminToday(date) {
+  api('adminToday', { date: date || '' }).then(function (d) {
+    var body = $('adminBody'); if (!body) return;
+    var c = d.counts;
+    var tiles = [[c.present, 'Present'], [c.notMarked, d.date === d.today ? 'Not marked' : 'Absent'], [c.leave, 'On leave'], [c.late, 'Late'], [c.onSite, 'On site'], [c.checkedOut, 'Checked out']];
+    var filters = ['All', 'Present', 'Not marked', 'Leave'];
+    if (filters.indexOf(S.filter) < 0) S.filter = 'All';
+    var rows = d.rows.filter(function (r) {
+      if (S.filter === 'Present') return r.state === 'In' || r.state === 'Checked out';
+      if (S.filter === 'Not marked') return r.state === 'Not marked' || r.state === 'Absent';
+      if (S.filter === 'Leave') return r.state === 'Leave';
+      return true;
+    });
+    body.innerHTML = '<div class="card"><div class="row"><div class="grow"><input type="date" id="aDate" value="' + d.date + '" max="' + d.today + '"></div><span class="tag ' + (d.dayType === 'Working day' ? '' : 'info') + '">' + esc(d.dayType) + '</span></div>' +
+      '<div class="tiles" style="margin-top:12px">' + tiles.map(function (t) { return '<div class="tile"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>'; }).join('') + '</div></div>' +
+      '<div class="card"><h3>Employees (' + c.total + ')</h3><div class="chips">' + filters.map(function (f) { return '<button class="' + (f === S.filter ? 'on' : '') + '">' + f + '</button>'; }).join('') + '</div>' +
+      (rows.length ? '<div class="list">' + rows.map(function (r) {
+        var sub = r.inTime ? esc(r.inTime) + (r.outTime ? ' – ' + esc(r.outTime) : '') + ' · ' + esc(r.place) + (r.status !== 'Present' ? ' · ' + esc(r.status) : '') : (r.state === 'Leave' ? esc(r.status) : esc(r.dept));
+        return '<div class="row" data-emp="' + esc(r.empId) + '"><div class="grow"><b>' + esc(r.name) + '</b> <span class="mut sm">' + esc(r.empId) + '</span><div class="mut sm">' + sub + '</div></div>' + tagFor(r.state) + '</div>';
+      }).join('') + '</div>' : '<div class="empty">No employees in this list</div>') + '</div>';
+    $('aDate').onchange = function () { if (this.value) adminToday(this.value); };
+    Array.prototype.forEach.call(body.querySelectorAll('.chips button'), function (b) { b.onclick = function () { S.filter = b.textContent; adminToday(d.date); }; });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-emp]'), function (el) {
+      el.onclick = function () {
+        api('history', { empId: el.getAttribute('data-emp'), month: d.date.slice(0, 7) }).then(function (h) {
+          openModal('<h2>' + esc(h.employee.name) + ' · ' + MONTHS[+h.month.slice(5) - 1] + ' ' + h.month.slice(0, 4) + '</h2>' +
+            '<button class="btn ghost" id="fixBtn" style="margin:0 0 12px">Add or correct attendance for ' + shortDate(d.date) + '</button>' + monthHtml(h));
+          var day = h.days.filter(function (x) { return x.date === d.date; })[0] || {};
+          $('fixBtn').onclick = function () { fixForm(h.employee, d.date, day.inTime ? day : null); };
+        }, fail);
+      };
+    });
+  }, fail);
+}
+function adminApprovals() {
+  api('adminLeaves').then(function (d) {
+    var body = $('adminBody'); if (!body) return;
+    var item = function (r, act) {
+      return '<div><div class="row"><div class="grow"><b>' + esc(r.name) + '</b> <span class="mut sm">' + esc(r.empId) + '</span></div>' + (act ? '' : tagFor(r.status)) + '</div>' +
+        '<div class="sm">' + esc(r.type) + ' · ' + esc(r.days) + ' day(s) · ' + shortDate(r.from) + (r.to !== r.from ? ' – ' + shortDate(r.to) : '') + '</div>' +
+        '<div class="mut sm">' + esc(r.reason) + '</div>' +
+        (act ? '<div class="row" style="margin-top:8px"><button class="btn small" data-dec="Approved" data-id="' + esc(r.id) + '">Approve</button><button class="btn small red" data-dec="Rejected" data-id="' + esc(r.id) + '">Reject</button></div>' : '') + '</div>';
+    };
+    body.innerHTML = '<div class="card"><h3>Pending (' + d.pending.length + ')</h3>' + (d.pending.length ? '<div class="list">' + d.pending.map(function (r) { return item(r, true); }).join('') + '</div>' : '<div class="empty">Nothing waiting for approval</div>') + '</div>' +
+      (d.recent.length ? '<div class="card"><h3>Recently decided</h3><div class="list">' + d.recent.map(function (r) { return item(r, false); }).join('') + '</div></div>' : '');
+    Array.prototype.forEach.call(body.querySelectorAll('[data-dec]'), function (b) {
+      b.onclick = function () { api('decideLeave', { id: b.getAttribute('data-id'), decision: b.getAttribute('data-dec') }).then(function (x) { toast(x.message); adminApprovals(); }, fail); };
+    });
+  }, fail);
+}
+function fixForm(emp, date, rec) {
+  openModal('<h2>Attendance · ' + esc(emp.name) + '</h2><div class="card"><label style="margin-top:0">Date</label><input type="date" id="fxDate" value="' + date + '">' +
+    '<label>Check-in time</label><input type="time" id="fxIn" value="' + esc(rec ? rec.inTime : '') + '">' +
+    '<label>Check-out time (leave empty if not checked out)</label><input type="time" id="fxOut" value="' + esc(rec && rec.outTime ? rec.outTime : '') + '">' +
+    '<button class="btn" id="fxSave">Save</button>' + (rec ? '<button class="btn ghost" id="fxDel" style="color:var(--bad);border-color:var(--bad)">Delete this record</button>' : '') +
+    '<div class="mut sm" style="margin-top:10px">The record is marked as added or edited by you.</div></div>');
+  var done = function (x) { closeModal(); toast(x.message); adminToday($('aDate') ? $('aDate').value : ''); };
+  $('fxSave').onclick = function () {
+    if (!$('fxDate').value || !$('fxIn').value) return toast('Enter the date and check-in time', true);
+    api('saveAttendance', { empId: emp.empId, date: $('fxDate').value, inTime: $('fxIn').value, outTime: $('fxOut').value }).then(done, fail);
+  };
+  if (rec) armDelete($('fxDel'), function () { api('deleteAttendance', { empId: emp.empId, date: date }).then(done, fail); });
+}
+function armDelete(btn, fn) {
+  btn.onclick = function () {
+    if (btn.getAttribute('data-armed')) return fn();
+    btn.setAttribute('data-armed', '1'); btn.textContent = 'Tap again to confirm';
+  };
+}
+
+/* ---------- admin: manage ---------- */
+var M = { tab: 'Employees', data: null };
+var DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+function adminManage(reload) {
+  if (!$('adminBody')) return;
+  if (M.data && reload !== true) return drawManage();
+  api('adminData').then(function (d) { M.data = d; if ($('adminBody') && S.adminTab === 'manage') drawManage(); }, fail);
+}
+function manageDo(action, data) {
+  api(action, data).then(function (x) { closeModal(); toast(x.message); adminManage(true); }, fail);
+}
+function drawManage() {
+  var d = M.data, body = $('adminBody'), tabs = ['Employees', 'Locations', 'Holidays', 'Leave types', 'Settings'], html = '';
+  html += '<div class="chips" style="margin-top:0">' + tabs.map(function (t) { return '<button class="' + (t === M.tab ? 'on' : '') + '">' + t + '</button>'; }).join('') + '</div>';
+  var list = function (title, items, addLabel) {
+    return '<div class="card"><h3>' + title + '</h3>' + (items.length ? '<div class="list">' + items.join('') + '</div>' : '<div class="empty">Nothing added yet</div>') +
+      '<button class="btn" id="addBtn">' + addLabel + '</button></div>';
+  };
+  if (M.tab === 'Employees') {
+    html += list('Employees (' + d.employees.length + ')', d.employees.map(function (e, i) {
+      return '<div class="row tap" data-i="' + i + '"><div class="grow"><b>' + esc(e.name) + '</b> <span class="mut sm">' + esc(e.empId) + '</span><div class="mut sm">' + esc(e.dept || 'No department') + (e.phoneLocked ? ' · phone registered' : '') + '</div></div>' +
+        (e.active ? (e.role === 'admin' ? '<span class="tag info">Admin</span>' : '<span class="tag">Employee</span>') : '<span class="tag bad">Inactive</span>') + '</div>';
+    }), 'Add employee');
+  } else if (M.tab === 'Locations') {
+    html += list('Locations', d.locations.map(function (l, i) {
+      return '<div class="row tap" data-i="' + i + '"><div class="grow"><b>' + esc(l.name) + '</b><div class="mut sm">' + l.lat.toFixed(5) + ', ' + l.lng.toFixed(5) + ' · within ' + l.radius + ' m</div></div><span class="tag ' + (l.type === 'Site' ? 'warn' : 'ok') + '">' + l.type + '</span></div>';
+    }), 'Add location');
+  } else if (M.tab === 'Holidays') {
+    html += list('Holidays', d.holidays.map(function (h, i) {
+      return '<div class="row tap" data-i="' + i + '" style="' + (h.date < d.today ? 'opacity:.5' : '') + '"><div class="grow"><b>' + esc(h.name) + '</b></div><span>' + niceDate(h.date) + '</span></div>';
+    }), 'Add holiday');
+  } else if (M.tab === 'Leave types') {
+    html += list('Leave types', d.leaveTypes.map(function (t, i) {
+      return '<div class="row tap" data-i="' + i + '"><div class="grow"><b>' + esc(t.type) + '</b></div><span class="mut">' + (t.perYear > 0 ? t.perYear + ' days / year' : 'No limit') + '</span></div>';
+    }), 'Add leave type');
+    var act = d.employees.filter(function (e) { return e.active; });
+    html += '<div class="card"><h3>Remaining leave by employee</h3><div class="mut sm">Enter how many days each person has left this year, for example when they have already used some leave before starting with the app.</div>' +
+      '<label>Employee</label><select id="balEmp">' + act.map(function (e) { return '<option value="' + esc(e.empId) + '">' + esc(e.name) + ' (' + esc(e.empId) + ')</option>'; }).join('') + '</select>' +
+      '<button class="btn ghost" id="balBtn">Enter remaining leave</button></div>';
+  } else {
+    var st = d.settings, offs = String(st.WeeklyOff || '').split(',');
+    var chk = function (id, label, on) { return '<label class="chk"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '>' + label + '</label>'; };
+    var yes = function (v) { return /^(y|yes|true|1)$/i.test(String(v)); };
+    html += '<div class="card"><h3>Company</h3><label style="margin-top:0">Company name</label><input id="sName" maxlength="60" value="' + esc(st.CompanyName) + '"></div>' +
+      '<div class="card"><h3>Working time</h3><label style="margin-top:0">Office start time</label><input type="time" id="sStart" value="' + esc(st.OfficeStartTime) + '">' +
+      '<label>Mark Late after (minutes past start time)</label><input type="number" id="sGrace" inputmode="numeric" value="' + esc(st.LateGraceMinutes) + '">' +
+      '<label>Mark Half Day below (hours worked, 0 = off)</label><input type="number" id="sHalf" inputmode="decimal" value="' + esc(st.HalfDayBelowHours) + '">' +
+      '<label>Weekly off</label><div class="days">' + DAYS.map(function (n) { return chk('off' + n, n.slice(0, 3), offs.indexOf(n) >= 0); }).join('') + '</div></div>' +
+      '<div class="card"><h3>Location rules</h3><label style="margin-top:0">Refuse check-ins when GPS error is above (metres)</label><input type="number" id="sAcc" inputmode="numeric" value="' + esc(st.MaxGpsAccuracyM) + '">' +
+      chk('sOut', 'Check-out must also be inside the radius', yes(st.CheckoutGeofence)) + chk('sOther', 'Allow sites that are not in the list', yes(st.AllowOtherSite)) + chk('sDev', 'Lock each employee to one phone', yes(st.DeviceBinding)) +
+      '<button class="btn" id="sSave">Save settings</button></div>';
+  }
+  body.innerHTML = html;
+  Array.prototype.forEach.call(body.querySelectorAll('.chips button'), function (b) { b.onclick = function () { M.tab = b.textContent; drawManage(); }; });
+  var form = { Employees: empForm, Locations: locForm, Holidays: holForm, 'Leave types': typeForm }[M.tab];
+  var items = { Employees: d.employees, Locations: d.locations, Holidays: d.holidays, 'Leave types': d.leaveTypes }[M.tab];
+  if ($('addBtn')) $('addBtn').onclick = function () { form(null); };
+  Array.prototype.forEach.call(body.querySelectorAll('[data-i]'), function (el) { el.onclick = function () { form(items[+el.getAttribute('data-i')]); }; });
+  if ($('balBtn')) $('balBtn').onclick = function () { if ($('balEmp').value) balForm($('balEmp').value); };
+  if ($('sSave')) $('sSave').onclick = function () {
+    var yn = function (id) { return $(id).checked ? 'Y' : 'N'; };
+    manageDo('saveSettings', { values: { CompanyName: $('sName').value, OfficeStartTime: $('sStart').value, LateGraceMinutes: $('sGrace').value, HalfDayBelowHours: $('sHalf').value,
+      WeeklyOff: DAYS.filter(function (n) { return $('off' + n).checked; }).join(','), MaxGpsAccuracyM: $('sAcc').value, CheckoutGeofence: yn('sOut'), AllowOtherSite: yn('sOther'), DeviceBinding: yn('sDev') } });
+  };
+}
+function empForm(e) {
+  var isNew = !e; e = e || { empId: '', name: '', dept: '', role: 'employee', active: true, join: '' };
+  openModal('<h2>' + (isNew ? 'Add employee' : 'Edit employee') + '</h2><div class="card"><label style="margin-top:0">Employee ID</label><input id="eId" maxlength="20" value="' + esc(e.empId) + '"' + (isNew ? '' : ' disabled') + '>' +
+    '<label>Name</label><input id="eName" maxlength="80" value="' + esc(e.name) + '"><label>' + (isNew ? 'PIN (4 to 8 digits)' : 'New PIN (leave empty to keep the current one)') + '</label><input id="ePin" inputmode="numeric" maxlength="8">' +
+    '<label>Role</label><select id="eRole"><option value="employee">Employee</option><option value="admin"' + (e.role === 'admin' ? ' selected' : '') + '>Admin</option></select>' +
+    '<label>Department</label><input id="eDept" maxlength="40" value="' + esc(e.dept) + '"><label>Join date (optional)</label><input type="date" id="eJoin" value="' + esc(e.join) + '">' +
+    '<label class="chk"><input type="checkbox" id="eAct"' + (e.active ? ' checked' : '') + '>Active (can sign in)</label><button class="btn" id="eSave">Save</button>' +
+    (!isNew && e.phoneLocked ? '<button class="btn ghost" id="eDev">Allow sign-in on a new phone</button>' : '') + '</div>');
+  $('eSave').onclick = function () {
+    manageDo('saveEmployee', { isNew: isNew, empId: $('eId').value.trim(), name: $('eName').value.trim(), pin: $('ePin').value.trim(), role: $('eRole').value, dept: $('eDept').value.trim(), join: $('eJoin').value, active: $('eAct').checked });
+  };
+  if ($('eDev')) $('eDev').onclick = function () { manageDo('resetDevice', { empId: e.empId }); };
+}
+function locForm(l) {
+  var isNew = !l; l = l || { name: '', type: 'Office', lat: '', lng: '', radius: 150 };
+  openModal('<h2>' + (isNew ? 'Add location' : 'Edit location') + '</h2><div class="card"><label style="margin-top:0">Name</label><input id="lName" maxlength="60" value="' + esc(l.name) + '">' +
+    '<label>Type</label><select id="lType"><option>Office</option><option' + (l.type === 'Site' ? ' selected' : '') + '>Site</option></select>' +
+    '<button class="btn ghost" id="lHere" style="margin-top:14px">Use my current location</button><div class="mut sm" style="margin-top:6px">Stand at the place and tap this, or type the numbers from Google Maps.</div>' +
+    '<label>Latitude</label><input id="lLat" inputmode="decimal" value="' + esc(l.lat) + '"><label>Longitude</label><input id="lLng" inputmode="decimal" value="' + esc(l.lng) + '">' +
+    '<label>Allowed distance (metres)</label><input type="number" id="lRad" inputmode="numeric" value="' + esc(l.radius) + '"><button class="btn" id="lSave">Save</button>' +
+    (isNew ? '' : '<button class="btn ghost" id="lDel" style="color:var(--bad);border-color:var(--bad)">Delete location</button>') + '</div>');
+  $('lHere').onclick = function () {
+    busy(true, 'Getting your location…');
+    getLocation().then(function (p) { busy(false); $('lLat').value = (+p.lat).toFixed(6); $('lLng').value = (+p.lng).toFixed(6); toast('Location filled in (accuracy ' + Math.round(p.acc) + ' m)'); }, function (e) { busy(false); fail(e); });
+  };
+  $('lSave').onclick = function () { manageDo('saveLocation', { origName: isNew ? '' : l.name, name: $('lName').value.trim(), type: $('lType').value, lat: $('lLat').value, lng: $('lLng').value, radius: $('lRad').value }); };
+  if (!isNew) armDelete($('lDel'), function () { manageDo('deleteLocation', { name: l.name }); });
+}
+function holForm(h) {
+  var isNew = !h; h = h || { date: '', name: '' };
+  openModal('<h2>' + (isNew ? 'Add holiday' : 'Edit holiday') + '</h2><div class="card"><label style="margin-top:0">Date</label><input type="date" id="hDate" value="' + esc(h.date) + '">' +
+    '<label>Name</label><input id="hName" maxlength="60" value="' + esc(h.name) + '"><button class="btn" id="hSave">Save</button>' +
+    (isNew ? '' : '<button class="btn ghost" id="hDel" style="color:var(--bad);border-color:var(--bad)">Delete holiday</button>') + '</div>');
+  $('hSave').onclick = function () { manageDo('saveHoliday', { origDate: isNew ? '' : h.date, date: $('hDate').value, name: $('hName').value.trim() }); };
+  if (!isNew) armDelete($('hDel'), function () { manageDo('deleteHoliday', { date: h.date }); });
+}
+function balForm(empId) {
+  api('adminBalances', { empId: empId }).then(function (d) {
+    openModal('<h2>' + esc(d.employee.name) + ' · leave left in ' + d.year + '</h2><div class="card">' + d.balance.map(function (b, i) {
+      var info = b.used + ' used' + (b.pending ? ', ' + b.pending + ' pending' : '') + ' · standard ' + (b.defaultPerYear > 0 ? b.defaultPerYear + ' days a year' : 'no limit');
+      return '<label' + (i ? '' : ' style="margin-top:0"') + '>' + esc(b.type) + (b.custom ? ' <span class="tag info">set for this employee</span>' : '') + '</label>' +
+        '<input type="number" inputmode="decimal" data-bal="' + esc(b.type) + '" value="' + (b.remaining === null ? '' : b.remaining) + '" placeholder="' + (b.defaultPerYear > 0 ? 'Standard' : 'No limit') + '"><div class="mut sm" style="margin-top:4px">' + info + '</div>';
+    }).join('') + '<button class="btn" id="balSave">Save remaining days</button>' +
+      '<div class="mut sm" style="margin-top:10px">Type the days this employee has left now. Clear a box to go back to the standard for that leave type. Next year starts again from the standard.</div></div>');
+    $('balSave').onclick = function () {
+      var values = {};
+      Array.prototype.forEach.call(document.querySelectorAll('[data-bal]'), function (el) { values[el.getAttribute('data-bal')] = el.value.trim(); });
+      api('saveBalances', { empId: empId, values: values }).then(function (x) { closeModal(); toast(x.message); }, fail);
+    };
+  }, fail);
+}
+function typeForm(t) {
+  var isNew = !t; t = t || { type: '', perYear: 0 };
+  openModal('<h2>' + (isNew ? 'Add leave type' : 'Edit leave type') + '</h2><div class="card"><label style="margin-top:0">Name</label><input id="tName" maxlength="40" value="' + esc(t.type) + '"' + (isNew ? '' : ' disabled') + '>' +
+    '<label>Days per year (0 = no limit)</label><input type="number" id="tDays" inputmode="decimal" value="' + esc(t.perYear) + '"><button class="btn" id="tSave">Save</button>' +
+    (isNew ? '' : '<button class="btn ghost" id="tDel" style="color:var(--bad);border-color:var(--bad)">Delete leave type</button>') + '</div>');
+  $('tSave').onclick = function () { manageDo('saveLeaveType', { isNew: isNew, type: $('tName').value.trim(), perYear: $('tDays').value }); };
+  if (!isNew) armDelete($('tDel'), function () { manageDo('deleteLeaveType', { type: t.type }); });
+}
+
+var lastReport = null;
+function adminReport() {
+  var body = $('adminBody'); if (!body) return;
+  var now = new Date(), cur = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2);
+  body.innerHTML = '<div class="card"><label style="margin-top:0">Month</label><input type="month" id="rMonth" value="' + (lastReport ? lastReport.month : cur) + '" max="' + cur + '"><button class="btn" id="rBtn">Generate report</button></div><div id="rOut"></div>';
+  $('rBtn').onclick = function () {
+    api('adminReport', { month: $('rMonth').value }).then(function (d) { lastReport = d; drawReport(); }, fail);
+  };
+  if (lastReport) drawReport();
+}
+function drawReport() {
+  var d = lastReport, out = $('rOut'); if (!out) return;
+  var short = ['ID', 'Name', 'Dept', 'P', 'Late', 'Half', 'Leave', 'Abs', 'Hol', 'Off', 'No out', 'Hours'];
+  out.innerHTML = '<div class="card"><h3>' + MONTHS[+d.month.slice(5) - 1] + ' ' + d.month.slice(0, 4) + (d.partial ? ' (month in progress)' : '') + '</h3>' +
+    '<div class="scroll"><table><tr>' + short.filter(function (x, i) { return i !== 0 && i !== 2; }).map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>' +
+    d.rows.map(function (r) { return '<tr>' + r.filter(function (x, i) { return i !== 0 && i !== 2; }).map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
+    '<div class="mut sm" style="margin-top:10px">Saved in the Google Sheet as the tab "Report ' + d.month + '".</div>' +
+    '<button class="btn" id="rOpen">Open in Google Sheets</button><button class="btn ghost" id="rShare">Share as CSV</button></div>';
+  $('rOpen').onclick = function () { if (N) N.openUrl(d.sheetUrl); else window.open(d.sheetUrl, '_blank'); };
+  $('rShare').onclick = function () {
+    var q = function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var csv = [d.head].concat(d.rows).map(function (r) { return r.map(q).join(','); }).join('\n');
+    if (N) N.shareText('Attendance report ' + d.month, csv);
+    else if (navigator.share) navigator.share({ title: 'Attendance report ' + d.month, text: csv }).catch(function () { });
+    else if (navigator.clipboard) navigator.clipboard.writeText(csv).then(function () { toast('CSV copied'); });
+  };
+}
+
+/* ---------- start ---------- */
+(function () {
+  var saved = getPref('session');
+  if (saved) { try { var o = JSON.parse(saved); S.token = o.token; S.user = o.user; S.company = o.company; } catch (e) { } }
+  if (S.token && S.user) showApp(); else showLogin();
+})();
+
+/* ---------- iPhone: offline shell + "Add to Home Screen" hint ---------- */
+if (!N && 'serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(function () { });
+}
+(function () {
+  if (N) return;
+  if (!isIosSafariTab()) return;
+  var d = document.createElement('div'); d.id = 'a2hs';
+  d.innerHTML = '<b>Install this app</b>Tap the Share button <span style="font-size:17px">&#x2B06;&#xFE0E;</span> in Safari, then <b style="display:inline">Add to Home Screen</b>. Open it from the new icon from now on.';
+  document.body.appendChild(d);
+})();
+</script>
+</body>
+</html>

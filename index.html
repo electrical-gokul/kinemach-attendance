@@ -259,7 +259,9 @@ $('menuBtn').onclick = function () {
     '<label>Current PIN</label><input id="pOld" type="password" inputmode="numeric" maxlength="8">' +
     '<label>New PIN (4 to 8 digits)</label><input id="pNew" type="password" inputmode="numeric" maxlength="8">' +
     '<button class="btn" id="pBtn">Change PIN</button></div>' +
+    '<button class="btn ghost" id="slipsBtn">Salary slips</button>' +
     '<button class="btn ghost" id="loBtn">Sign out</button>');
+  $('slipsBtn').onclick = openSlips;
   $('pBtn').onclick = function () {
     api('changePin', { oldPin: $('pOld').value, newPin: $('pNew').value }).then(function () { closeModal(); toast('PIN changed'); }, fail);
   };
@@ -358,7 +360,9 @@ function drawHome() {
       return '<div class="row"><div class="grow"><b>' + esc(x.name) + '</b><div class="mut sm">' + esc(x.day) + '</div></div><span>' + niceDate(x.date) + '</span></div>';
     }).join('') + '</div></div>';
   }
+  html += '<div class="card row" id="slipCard" style="cursor:pointer"><div class="grow"><b>Salary slips</b><div class="mut sm">View and download as PDF</div></div><span class="tag info">Open</span></div>';
   $('main').innerHTML = html;
+  $('slipCard').onclick = openSlips;
 
   Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.onclick = function () { S.mode = b.getAttribute('data-m'); drawHome(); }; });
   var sel = $('place'), other = $('other');
@@ -408,6 +412,209 @@ function monthHtml(d) {
     return '<div class="row"><div style="width:52px"><b>' + (+x.date.slice(8)) + '</b> <span class="mut sm">' + x.day + '</span></div><div class="grow sm mut">' + sub + '</div>' + tagFor(x.kind) + '</div>';
   }).join('') + '</div>' : '<div class="empty">Nothing to show</div>') + '</div>';
   return html;
+}
+
+/* ---------- salary slip PDF (A4, built in the app, no library) ---------- */
+var SLIPPDF = (function () {
+  var W = {
+    R: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+    B: [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584]
+  };
+  var LOGO = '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', LOGO_W = 297, LOGO_H = 94;
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function clean(s) { return String(s === undefined || s === null ? '' : s).replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/₹/g, 'Rs.').replace(/[^\x20-\x7e]/g, '?'); }
+  function width(s, bold, size) { var w = 0, t = W[bold ? 'B' : 'R']; s = clean(s); for (var i = 0; i < s.length; i++) w += t[s.charCodeAt(i) - 32] || 556; return w * size / 1000; }
+  function fit(s, bold, size, max) { s = clean(s); if (width(s, bold, size) <= max) return s; while (s.length > 1 && width(s + '...', bold, size) > max) s = s.slice(0, -1); return s + '...'; }
+  function inr(n) {
+    n = Math.round((+n || 0) * 100) / 100;
+    var neg = n < 0, p = Math.abs(n).toFixed(2).split('.'), x = p[0], last = x.slice(-3), rest = x.slice(0, -3);
+    if (rest) last = ',' + last;
+    return (neg ? '-' : '') + rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + last + '.' + p[1];
+  }
+  var ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  var TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  function two(n) { return n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : ''); }
+  function three(n) { var h = Math.floor(n / 100), r = n % 100; return (h ? ONES[h] + ' Hundred' + (r ? ' ' : '') : '') + (r ? two(r) : ''); }
+  /** Indian style: crore, lakh, thousand. */
+  function words(n) {
+    n = Math.round((+n || 0) * 100) / 100;
+    var rs = Math.floor(n), ps = Math.round((n - rs) * 100), out = [];
+    var cr = Math.floor(rs / 10000000), lk = Math.floor(rs / 100000) % 100, th = Math.floor(rs / 1000) % 100, rest = rs % 1000;
+    if (cr) out.push((cr > 99 ? three(cr % 1000) : two(cr)) + ' Crore');
+    if (lk) out.push(two(lk) + ' Lakh');
+    if (th) out.push(two(th) + ' Thousand');
+    if (rest) out.push(three(rest));
+    var t = 'Rupees ' + (out.length ? out.join(' ') : 'Zero');
+    if (ps) t += ' and ' + two(ps) + ' Paise';
+    return t + ' Only';
+  }
+  function monthName(m) { var p = String(m).split('-'); return MONTHS[+p[1] - 1] + ' ' + p[0]; }
+  function ddmmyyyy(d) { var p = String(d || '').split('-'); return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : ''; }
+  function num(n) { n = +n || 0; return String(Math.round(n * 100) / 100); }
+  function b64bytes(b64) { var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+
+  /** meta: { company, address, earnFields, dedFields, slip } as the payslip action returns it. Returns a Uint8Array. */
+  function build(meta) {
+    var s = meta.slip, ops = [], PW = 595.28, PH = 841.89, L = 40, R = PW - 40, y = PH - 40;
+    var esc = function (t) { return clean(t).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'); };
+    var text = function (x, yy, t, size, bold, align) {
+      t = clean(t); if (align === 'r') x -= width(t, bold, size); else if (align === 'c') x -= width(t, bold, size) / 2;
+      ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + x.toFixed(2) + ' ' + yy.toFixed(2) + ' Td (' + esc(t) + ') Tj ET');
+    };
+    var line = function (x1, y1, x2, y2, w) { ops.push((w || 0.6) + ' w ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' m ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + ' l S'); };
+    var rect = function (x, yy, w, h, fill) { ops.push((fill ? fill + ' rg ' : '') + '0.6 w ' + x.toFixed(2) + ' ' + yy.toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re ' + (fill ? 'B 0 0 0 rg' : 'S')); };
+    ops.push('0 0 0 RG 0 0 0 rg');
+
+    // Header: logo, company, address, title
+    var lh = 34, lw = lh * LOGO_W / LOGO_H;
+    ops.push('q ' + lw.toFixed(2) + ' 0 0 ' + lh + ' ' + L + ' ' + (y - lh + 4).toFixed(2) + ' cm /Im1 Do Q');
+    text(R, y - 12, meta.company || '', 15, true, 'r');
+    var addr = clean(meta.address || ''), ay = y - 27;
+    if (addr) {
+      var wordsA = addr.split(/\s+/), cur = '', lines = [];
+      wordsA.forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (width(t, false, 8.5) > 330 && cur) { lines.push(cur); cur = w; } else cur = t; });
+      if (cur) lines.push(cur);
+      lines.slice(0, 3).forEach(function (t) { text(R, ay, t, 8.5, false, 'r'); ay -= 11; });
+    }
+    y = Math.min(y - lh - 8, ay - 2);
+    line(L, y, R, y, 1.2);
+    y -= 22;
+    text(PW / 2, y, 'Salary Slip for ' + monthName(s.month), 13, true, 'c');
+    y -= 16;
+
+    // Employee details: two columns of label / value
+    var det = [
+      ['Employee ID', s.empId], ['Employee Name', s.name],
+      ['Designation', s.designation || '-'], ['Department', s.dept || '-'],
+      ['Date of Joining', ddmmyyyy(s.join) || '-'], ['Bank', s.BankName || '-'],
+      ['Account No.', s.AccountNo || '-'], ['IFSC', s.IFSC || '-'],
+      ['PAN', s.PAN || '-'], ['UAN (PF)', s.UAN || '-'],
+      ['ESI No.', s.ESINo || '-'], ['Days in Month', num(s.monthDays)],
+      ['Paid Days', num(s.paidDays)], ['Loss of Pay Days', num(s.lopDays)]
+    ].filter(function (d) { return d[1] !== '-'; });
+    var rowsN = Math.ceil(det.length / 2), rh = 17, top = y, half = (R - L) / 2;
+    rect(L, top - rowsN * rh, R - L, rowsN * rh);
+    line(L + half, top, L + half, top - rowsN * rh);
+    det.forEach(function (d, i) {
+      var col = i % 2, row = Math.floor(i / 2), x = L + col * half, yy = top - row * rh - 12;
+      text(x + 8, yy, d[0], 9, false);
+      text(x + 105, yy, ': ' + fit(d[1], true, 9, half - 118), 9, true);
+    });
+    y = top - rowsN * rh - 18;
+
+    // Earnings and deductions table
+    var earn = (meta.earnFields || []).filter(function (f) { return f[0] === 'Basic' || s.earn[f[0]]; });
+    var ded = (meta.dedFields || []).filter(function (f) { return s.ded[f[0]]; });
+    var n = Math.max(earn.length, ded.length, 1), c1 = L, c2 = L + half - 90, c3 = L + half, c4 = R - 90;
+    var th = 20, tr = 17, tabTop = y, tabH = th + n * tr + th;
+    rect(L, tabTop - th, R - L, th, '0.9 0.93 0.97');
+    text(c1 + 8, tabTop - 14, 'Earnings', 10, true); text(c3 - 8, tabTop - 14, 'Amount (Rs.)', 10, true, 'r');
+    text(c3 + 8, tabTop - 14, 'Deductions', 10, true); text(R - 8, tabTop - 14, 'Amount (Rs.)', 10, true, 'r');
+    rect(L, tabTop - tabH, R - L, tabH);
+    line(c3, tabTop, c3, tabTop - tabH); line(c2, tabTop, c2, tabTop - tabH); line(c4, tabTop, c4, tabTop - tabH);
+    for (var i = 0; i < n; i++) {
+      var yy = tabTop - th - i * tr - 12;
+      if (earn[i]) { text(c1 + 8, yy, fit(earn[i][1], false, 9.5, c2 - c1 - 14), 9.5); text(c3 - 8, yy, inr(s.earn[earn[i][0]]), 9.5, false, 'r'); }
+      if (ded[i]) { text(c3 + 8, yy, fit(ded[i][1], false, 9.5, c4 - c3 - 14), 9.5); text(R - 8, yy, inr(s.ded[ded[i][0]]), 9.5, false, 'r'); }
+    }
+    var ty = tabTop - tabH;
+    line(L, ty + th, R, ty + th, 0.8);
+    text(c1 + 8, ty + 6, 'Gross Earnings', 10, true); text(c3 - 8, ty + 6, inr(s.gross), 10, true, 'r');
+    text(c3 + 8, ty + 6, 'Total Deductions', 10, true); text(R - 8, ty + 6, inr(s.totalDeductions), 10, true, 'r');
+    y = ty - 14;
+
+    // Net pay
+    rect(L, y - 40, R - L, 40, '0.9 0.93 0.97');
+    text(L + 8, y - 16, 'Net Pay', 12, true); text(R - 8, y - 16, 'Rs. ' + inr(s.net), 12, true, 'r');
+    text(L + 8, y - 32, fit(words(s.net), false, 9, R - L - 16), 9);
+    y -= 58;
+    if (s.remarks) { text(L, y, 'Remarks: ' + fit(s.remarks, false, 9, R - L - 50), 9); y -= 16; }
+
+    text(PW / 2, 52, 'This is a computer generated salary slip and does not need a signature.', 8.5, false, 'c');
+    text(PW / 2, 40, fit(meta.company || '', false, 8, 400), 8, false, 'c');
+
+    // Assemble the PDF
+    var stream = ops.join('\n'), img = b64bytes(LOGO);
+    var objs = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> /XObject << /Im1 6 0 R >> >> /Contents 7 0 R >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+      null,
+      '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream',
+      '<< /Title (' + esc('Salary slip ' + monthName(s.month) + ' - ' + s.name) + ') /Producer (Kinemach Attendance) >>'
+    ];
+    var parts = [], len = 0, offs = [];
+    var add = function (x) { if (typeof x === 'string') { var a = new Uint8Array(x.length); for (var i = 0; i < x.length; i++) a[i] = x.charCodeAt(i) & 255; x = a; } parts.push(x); len += x.length; };
+    add('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+    objs.forEach(function (o, i) {
+      offs.push(len);
+      if (o === null) {
+        add((i + 1) + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + LOGO_W + ' /Height ' + LOGO_H + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + img.length + ' >>\nstream\n');
+        add(img); add('\nendstream\nendobj\n');
+      } else add((i + 1) + ' 0 obj\n' + o + '\nendobj\n');
+    });
+    var xref = len, x = 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
+    offs.forEach(function (o) { x += ('000000000' + o).slice(-10) + ' 00000 n \n'; });
+    add(x + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R /Info 8 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    var out = new Uint8Array(len), p = 0;
+    parts.forEach(function (a) { out.set(a, p); p += a.length; });
+    return out;
+  }
+  function fileName(s) { return ('Salary slip ' + s.month + ' ' + s.empId + ' ' + s.name).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf'; }
+  function toBase64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
+  return { build: build, fileName: fileName, inr: inr, words: words, monthName: monthName, toBase64: toBase64 };
+})();
+
+/* ---------- salary slips ---------- */
+function rs(n) { return 'Rs. ' + SLIPPDF.inr(n); }
+function openSlips() {
+  api('mySlips').then(function (d) {
+    openModal('<h2>Salary slips</h2>' + (d.slips.length ? '<div class="card"><div class="list">' + d.slips.map(function (x) {
+      return '<div class="row" data-slip="' + esc(x.month) + '" style="cursor:pointer"><div class="grow"><b>' + esc(SLIPPDF.monthName(x.month)) + '</b><div class="mut sm">Net pay ' + rs(x.net) + '</div></div><span class="tag info">Open</span></div>';
+    }).join('') + '</div></div>' : '<div class="card"><div class="empty">No salary slips yet. They appear here when the accountant publishes them.</div></div>') +
+      '<button class="btn ghost" id="slClose">Close</button>');
+    $('slClose').onclick = closeModal;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-slip]'), function (el) { el.onclick = function () { openSlip(el.getAttribute('data-slip')); }; });
+  }, fail);
+}
+function openSlip(month) {
+  api('payslip', { month: month }).then(function (m) {
+    var s = m.slip;
+    var part = function (fields, vals, title, total) {
+      var rows = fields.filter(function (f) { return f[0] === 'Basic' || vals[f[0]]; });
+      return '<div class="card"><h3>' + title + '</h3><div class="list">' + rows.map(function (f) {
+        return '<div class="row"><div class="grow">' + esc(f[1]) + '</div><span>' + SLIPPDF.inr(vals[f[0]]) + '</span></div>';
+      }).join('') + '<div class="row"><div class="grow"><b>Total</b></div><b>' + SLIPPDF.inr(total) + '</b></div></div></div>';
+    };
+    openModal('<h2>Salary slip ' + esc(SLIPPDF.monthName(s.month)) + '</h2>' +
+      '<div class="card"><div class="mut sm">Net pay</div><div class="big">' + rs(s.net) + '</div><div class="mut sm">' + esc(SLIPPDF.words(s.net)) + '</div>' +
+      '<div class="mut sm" style="margin-top:8px">Paid days ' + esc(s.paidDays) + ' of ' + esc(s.monthDays) + (s.lopDays ? ' · Loss of pay ' + esc(s.lopDays) + ' days' : '') + '</div></div>' +
+      part(m.earnFields, s.earn, 'Earnings', s.gross) + part(m.dedFields, s.ded, 'Deductions', s.totalDeductions) +
+      (s.remarks ? '<div class="card sm">' + esc(s.remarks) + '</div>' : '') +
+      '<button class="btn" id="slPdf">Download PDF</button><button class="btn ghost" id="slBack">Back</button>');
+    $('slBack').onclick = openSlips;
+    $('slPdf').onclick = function () { savePdf(SLIPPDF.fileName(s), SLIPPDF.build(m)); };
+  }, fail);
+}
+/** Android app 1.5+: saved to Downloads by the app. iPhone: share sheet (Save to Files). Browser: normal download. */
+function savePdf(name, bytes) {
+  if (N) {
+    if (!N.savePdf) return toast('Update the Attendance app to version 1.5 or later to download the PDF.', true);
+    return nativeCall(function (id) { N.savePdf(id, name, SLIPPDF.toBase64(bytes)); }).then(function (msg) { toast(msg || 'Saved to Downloads'); }, fail);
+  }
+  var blob = new Blob([bytes], { type: 'application/pdf' });
+  try {
+    var file = new File([blob], name, { type: 'application/pdf' });
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios && navigator.canShare && navigator.canShare({ files: [file] })) {
+      return navigator.share({ files: [file], title: name }).catch(function (e) { if (e && e.name !== 'AbortError') toast('Could not share the PDF: ' + e.message, true); });
+    }
+  } catch (e) { }
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  toast('Saved ' + name);
 }
 
 /* ---------- leave ---------- */
